@@ -180,10 +180,11 @@ class ProductModel {
    * Renomear categoria em todos os produtos
    */
   static renameCategory(oldName, newName) {
+    // Usa COLLATE NOCASE para ignorar maiúsculas/minúsculas
     const stmt = this.db.prepare(`
       UPDATE products 
       SET category = ?, updated_at = CURRENT_TIMESTAMP 
-      WHERE category = ?
+      WHERE category = ? COLLATE NOCASE
     `);
     return stmt.run(newName, oldName);
   }

@@ -249,8 +249,12 @@ class ProductController {
   static async renameCategory(req, res) {
     try {
       const { oldName, newName } = req.body;
+      
+      console.log('Renomeando categoria:', { oldName, newName });
 
       const result = ProductModel.renameCategory(oldName, newName);
+      
+      console.log('Resultado:', result);
 
       if (result.changes === 0) {
         return res.status(404).json({

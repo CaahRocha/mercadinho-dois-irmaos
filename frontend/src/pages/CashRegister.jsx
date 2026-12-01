@@ -57,7 +57,12 @@ function CashRegister() {
 
   const [closeForm, setCloseForm] = useState({
     closingAmount: '',
-    notes: ''
+    notes: '',
+    // Valores informados por meio de pagamento
+    informedCash: '',
+    informedCredit: '',
+    informedDebit: '',
+    informedPix: ''
   });
 
   const [movementForm, setMovementForm] = useState({
@@ -259,9 +264,12 @@ function CashRegister() {
     if (closingRegister) return; // Evita clique duplo
     setClosingRegister(true);
 
+    // Usa o valor de dinheiro informado como closingAmount
+    const closingAmount = centsToDecimal(closeForm.informedCash) || 0;
+
     try {
       await api.post(`/cash-registers/${openRegister.id}/close`, {
-        closingAmount: centsToDecimal(closeForm.closingAmount),
+        closingAmount: closingAmount,
         notes: closeForm.notes
       });
 
@@ -803,183 +811,261 @@ function CashRegister() {
       {/* Modal Fechar Caixa - Detalhado */}
       {showCloseModal && (
         <div className="modal-overlay" onClick={() => setShowCloseModal(false)}>
-          <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 600 }}>
+          <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 750 }}>
             <div className="modal-header">
               <h3 className="modal-title">Fechamento de Caixa</h3>
               <button className="modal-close" onClick={() => setShowCloseModal(false)}>×</button>
             </div>
             <form onSubmit={handleCloseRegister}>
               <div className="modal-body">
-                {/* Tabela detalhada de movimentação */}
+                {/* Tabela de conferência por meio de pagamento */}
                 <div style={{ marginBottom: '1.5rem' }}>
                   <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.875rem' }}>
+                    <thead>
+                      <tr style={{ background: '#f3f4f6' }}>
+                        <th style={{ padding: '0.75rem', textAlign: 'left', borderBottom: '2px solid #e5e7eb' }}>
+                          Meio de Pagamento
+                        </th>
+                        <th style={{ padding: '0.75rem', textAlign: 'right', borderBottom: '2px solid #e5e7eb' }}>
+                          Movimentação (Sistema)
+                        </th>
+                        <th style={{ padding: '0.75rem', textAlign: 'center', borderBottom: '2px solid #e5e7eb', width: '140px' }}>
+                          Valor Informado
+                        </th>
+                        <th style={{ padding: '0.75rem', textAlign: 'right', borderBottom: '2px solid #e5e7eb' }}>
+                          Quebra de Caixa
+                        </th>
+                      </tr>
+                    </thead>
                     <tbody>
-                      {/* Início */}
-                      <tr style={{ background: '#f0fdf4' }}>
-                        <td style={{ padding: '0.75rem', fontWeight: 600, borderBottom: '1px solid #e5e7eb' }}>
-                          INÍCIO
-                        </td>
-                        <td style={{ padding: '0.75rem', textAlign: 'right', borderBottom: '1px solid #e5e7eb', color: '#16a34a', fontWeight: 600 }}>
-                          {formatCurrency(openRegister?.opening_amount || 0)}
-                        </td>
-                      </tr>
-                      
-                      {/* Movimentos */}
-                      <tr style={{ background: '#f9fafb' }}>
-                        <td colSpan="2" style={{ padding: '0.5rem 0.75rem', fontWeight: 600, color: '#6b7280', fontSize: '0.75rem', textTransform: 'uppercase' }}>
-                          Movimentação
-                        </td>
-                      </tr>
-                      
-                      {/* Vendas Dinheiro */}
-                      <tr>
-                        <td style={{ padding: '0.5rem 0.75rem 0.5rem 1.5rem', borderBottom: '1px solid #f3f4f6' }}>
-                          (+) Vendas em Dinheiro
-                        </td>
-                        <td style={{ padding: '0.5rem 0.75rem', textAlign: 'right', borderBottom: '1px solid #f3f4f6', color: '#16a34a' }}>
-                          {formatCurrency(summary?.sales?.byMethod?.find(m => m.method === 'cash')?.total || 0)}
-                        </td>
-                      </tr>
-                      
-                      {/* Recebimentos Fiado */}
-                      <tr>
-                        <td style={{ padding: '0.5rem 0.75rem 0.5rem 1.5rem', borderBottom: '1px solid #f3f4f6' }}>
-                          (+) Recebimentos Fiado
-                        </td>
-                        <td style={{ padding: '0.5rem 0.75rem', textAlign: 'right', borderBottom: '1px solid #f3f4f6', color: '#16a34a' }}>
-                          {formatCurrency(fiadoPayments?.summary?.total || 0)}
-                        </td>
-                      </tr>
-                      
-                      {/* Suprimentos */}
-                      <tr>
-                        <td style={{ padding: '0.5rem 0.75rem 0.5rem 1.5rem', borderBottom: '1px solid #f3f4f6' }}>
-                          (+) Suprimentos
-                        </td>
-                        <td style={{ padding: '0.5rem 0.75rem', textAlign: 'right', borderBottom: '1px solid #f3f4f6', color: '#16a34a' }}>
-                          {formatCurrency(summary?.movements?.deposits || 0)}
-                        </td>
-                      </tr>
-                      
-                      {/* Sangrias */}
-                      <tr>
-                        <td style={{ padding: '0.5rem 0.75rem 0.5rem 1.5rem', borderBottom: '1px solid #f3f4f6' }}>
-                          (-) Sangrias
-                        </td>
-                        <td style={{ padding: '0.5rem 0.75rem', textAlign: 'right', borderBottom: '1px solid #f3f4f6', color: '#dc2626' }}>
-                          {formatCurrency(summary?.movements?.withdrawals || 0)}
-                        </td>
-                      </tr>
-                      
-                      {/* Separador */}
-                      <tr style={{ background: '#fef3c7' }}>
-                        <td style={{ padding: '0.75rem', fontWeight: 600, borderTop: '2px solid #d97706', borderBottom: '1px solid #e5e7eb' }}>
-                          ESPERADO EM CAIXA
-                        </td>
-                        <td style={{ padding: '0.75rem', textAlign: 'right', borderTop: '2px solid #d97706', borderBottom: '1px solid #e5e7eb', color: '#d97706', fontWeight: 700, fontSize: '1.125rem' }}>
-                          {formatCurrency(summary?.expectedAmount || 0)}
-                        </td>
-                      </tr>
-                      
-                      {/* Resumo de outras formas de pagamento */}
-                      <tr style={{ background: '#f9fafb' }}>
-                        <td colSpan="2" style={{ padding: '0.5rem 0.75rem', fontWeight: 600, color: '#6b7280', fontSize: '0.75rem', textTransform: 'uppercase' }}>
-                          Outras Formas de Pagamento
-                        </td>
-                      </tr>
-                      
+                      {/* Dinheiro */}
+                      {(() => {
+                        const cashSales = summary?.sales?.byPaymentMethod?.find(m => m.payment_method === 'cash')?.total || 0;
+                        const cashFiado = fiadoPayments?.summary?.byMethod?.find(m => m.method === 'cash')?.total || 0;
+                        const deposits = summary?.movements?.deposits?.total || 0;
+                        const withdrawals = summary?.movements?.withdrawals?.total || 0;
+                        const systemCash = (openRegister?.opening_amount || 0) + cashSales + cashFiado + deposits - withdrawals;
+                        const informedCash = centsToDecimal(closeForm.informedCash) || 0;
+                        const diffCash = closeForm.informedCash ? informedCash - systemCash : null;
+                        
+                        return (
+                          <tr style={{ background: '#f0fdf4' }}>
+                            <td style={{ padding: '0.75rem', fontWeight: 600, borderBottom: '1px solid #e5e7eb' }}>
+                              💵 Dinheiro
+                              <div style={{ fontSize: '0.7rem', color: '#6b7280', fontWeight: 400 }}>
+                                (Abertura + Vendas + Fiado - Sangrias + Suprimentos)
+                              </div>
+                            </td>
+                            <td style={{ padding: '0.75rem', textAlign: 'right', borderBottom: '1px solid #e5e7eb', fontWeight: 600, color: '#16a34a' }}>
+                              {formatCurrency(systemCash)}
+                            </td>
+                            <td style={{ padding: '0.5rem', borderBottom: '1px solid #e5e7eb' }}>
+                              <input
+                                type="text"
+                                inputMode="numeric"
+                                className="form-input"
+                                placeholder="0,00"
+                                value={formatCurrencyInput(closeForm.informedCash)}
+                                onChange={(e) => setCloseForm({ ...closeForm, informedCash: parseCurrencyInput(e.target.value) })}
+                                style={{ textAlign: 'right', padding: '0.5rem', fontSize: '0.875rem' }}
+                              />
+                            </td>
+                            <td style={{ 
+                              padding: '0.75rem', 
+                              textAlign: 'right', 
+                              borderBottom: '1px solid #e5e7eb',
+                              fontWeight: 600,
+                              color: diffCash === null ? '#9ca3af' : diffCash === 0 ? '#16a34a' : diffCash > 0 ? '#3b82f6' : '#dc2626'
+                            }}>
+                              {diffCash === null ? '-' : diffCash === 0 ? '✅ OK' : diffCash > 0 ? `+${formatCurrency(diffCash)} 🔵` : `${formatCurrency(diffCash)} ❌`}
+                            </td>
+                          </tr>
+                        );
+                      })()}
+
                       {/* Cartão Crédito */}
-                      {(summary?.sales?.byMethod?.find(m => m.method === 'credit')?.total || 0) > 0 && (
-                        <tr>
-                          <td style={{ padding: '0.5rem 0.75rem 0.5rem 1.5rem', borderBottom: '1px solid #f3f4f6' }}>
-                            Cartão Crédito
-                          </td>
-                          <td style={{ padding: '0.5rem 0.75rem', textAlign: 'right', borderBottom: '1px solid #f3f4f6', color: '#6b7280' }}>
-                            {formatCurrency(summary?.sales?.byMethod?.find(m => m.method === 'credit')?.total || 0)}
-                          </td>
-                        </tr>
-                      )}
-                      
+                      {(() => {
+                        const systemCredit = summary?.sales?.byPaymentMethod?.find(m => m.payment_method === 'credit')?.total || 0;
+                        const informedCredit = centsToDecimal(closeForm.informedCredit) || 0;
+                        const diffCredit = closeForm.informedCredit ? informedCredit - systemCredit : null;
+                        
+                        return (
+                          <tr>
+                            <td style={{ padding: '0.75rem', fontWeight: 500, borderBottom: '1px solid #e5e7eb' }}>
+                              💳 Cartão Crédito
+                            </td>
+                            <td style={{ padding: '0.75rem', textAlign: 'right', borderBottom: '1px solid #e5e7eb', fontWeight: 600 }}>
+                              {formatCurrency(systemCredit)}
+                            </td>
+                            <td style={{ padding: '0.5rem', borderBottom: '1px solid #e5e7eb' }}>
+                              <input
+                                type="text"
+                                inputMode="numeric"
+                                className="form-input"
+                                placeholder="0,00"
+                                value={formatCurrencyInput(closeForm.informedCredit)}
+                                onChange={(e) => setCloseForm({ ...closeForm, informedCredit: parseCurrencyInput(e.target.value) })}
+                                style={{ textAlign: 'right', padding: '0.5rem', fontSize: '0.875rem' }}
+                              />
+                            </td>
+                            <td style={{ 
+                              padding: '0.75rem', 
+                              textAlign: 'right', 
+                              borderBottom: '1px solid #e5e7eb',
+                              fontWeight: 600,
+                              color: diffCredit === null ? '#9ca3af' : diffCredit === 0 ? '#16a34a' : diffCredit > 0 ? '#3b82f6' : '#dc2626'
+                            }}>
+                              {diffCredit === null ? '-' : diffCredit === 0 ? '✅ OK' : diffCredit > 0 ? `+${formatCurrency(diffCredit)} 🔵` : `${formatCurrency(diffCredit)} ❌`}
+                            </td>
+                          </tr>
+                        );
+                      })()}
+
                       {/* Cartão Débito */}
-                      {(summary?.sales?.byMethod?.find(m => m.method === 'debit')?.total || 0) > 0 && (
-                        <tr>
-                          <td style={{ padding: '0.5rem 0.75rem 0.5rem 1.5rem', borderBottom: '1px solid #f3f4f6' }}>
-                            Cartão Débito
-                          </td>
-                          <td style={{ padding: '0.5rem 0.75rem', textAlign: 'right', borderBottom: '1px solid #f3f4f6', color: '#6b7280' }}>
-                            {formatCurrency(summary?.sales?.byMethod?.find(m => m.method === 'debit')?.total || 0)}
-                          </td>
-                        </tr>
-                      )}
-                      
+                      {(() => {
+                        const systemDebit = summary?.sales?.byPaymentMethod?.find(m => m.payment_method === 'debit')?.total || 0;
+                        const informedDebit = centsToDecimal(closeForm.informedDebit) || 0;
+                        const diffDebit = closeForm.informedDebit ? informedDebit - systemDebit : null;
+                        
+                        return (
+                          <tr>
+                            <td style={{ padding: '0.75rem', fontWeight: 500, borderBottom: '1px solid #e5e7eb' }}>
+                              💳 Cartão Débito
+                            </td>
+                            <td style={{ padding: '0.75rem', textAlign: 'right', borderBottom: '1px solid #e5e7eb', fontWeight: 600 }}>
+                              {formatCurrency(systemDebit)}
+                            </td>
+                            <td style={{ padding: '0.5rem', borderBottom: '1px solid #e5e7eb' }}>
+                              <input
+                                type="text"
+                                inputMode="numeric"
+                                className="form-input"
+                                placeholder="0,00"
+                                value={formatCurrencyInput(closeForm.informedDebit)}
+                                onChange={(e) => setCloseForm({ ...closeForm, informedDebit: parseCurrencyInput(e.target.value) })}
+                                style={{ textAlign: 'right', padding: '0.5rem', fontSize: '0.875rem' }}
+                              />
+                            </td>
+                            <td style={{ 
+                              padding: '0.75rem', 
+                              textAlign: 'right', 
+                              borderBottom: '1px solid #e5e7eb',
+                              fontWeight: 600,
+                              color: diffDebit === null ? '#9ca3af' : diffDebit === 0 ? '#16a34a' : diffDebit > 0 ? '#3b82f6' : '#dc2626'
+                            }}>
+                              {diffDebit === null ? '-' : diffDebit === 0 ? '✅ OK' : diffDebit > 0 ? `+${formatCurrency(diffDebit)} 🔵` : `${formatCurrency(diffDebit)} ❌`}
+                            </td>
+                          </tr>
+                        );
+                      })()}
+
                       {/* PIX */}
-                      {(summary?.sales?.byMethod?.find(m => m.method === 'pix')?.total || 0) > 0 && (
-                        <tr>
-                          <td style={{ padding: '0.5rem 0.75rem 0.5rem 1.5rem', borderBottom: '1px solid #f3f4f6' }}>
-                            PIX
-                          </td>
-                          <td style={{ padding: '0.5rem 0.75rem', textAlign: 'right', borderBottom: '1px solid #f3f4f6', color: '#6b7280' }}>
-                            {formatCurrency(summary?.sales?.byMethod?.find(m => m.method === 'pix')?.total || 0)}
-                          </td>
-                        </tr>
-                      )}
-                      
-                      {/* Fiado */}
-                      {(summary?.sales?.byMethod?.find(m => m.method === 'fiado')?.total || 0) > 0 && (
-                        <tr>
-                          <td style={{ padding: '0.5rem 0.75rem 0.5rem 1.5rem', borderBottom: '1px solid #f3f4f6' }}>
-                            Fiado (a receber)
-                          </td>
-                          <td style={{ padding: '0.5rem 0.75rem', textAlign: 'right', borderBottom: '1px solid #f3f4f6', color: '#f59e0b' }}>
-                            {formatCurrency(summary?.sales?.byMethod?.find(m => m.method === 'fiado')?.total || 0)}
-                          </td>
-                        </tr>
-                      )}
+                      {(() => {
+                        const systemPix = summary?.sales?.byPaymentMethod?.find(m => m.payment_method === 'pix')?.total || 0;
+                        const informedPix = centsToDecimal(closeForm.informedPix) || 0;
+                        const diffPix = closeForm.informedPix ? informedPix - systemPix : null;
+                        
+                        return (
+                          <tr>
+                            <td style={{ padding: '0.75rem', fontWeight: 500, borderBottom: '1px solid #e5e7eb' }}>
+                              📱 PIX
+                            </td>
+                            <td style={{ padding: '0.75rem', textAlign: 'right', borderBottom: '1px solid #e5e7eb', fontWeight: 600 }}>
+                              {formatCurrency(systemPix)}
+                            </td>
+                            <td style={{ padding: '0.5rem', borderBottom: '1px solid #e5e7eb' }}>
+                              <input
+                                type="text"
+                                inputMode="numeric"
+                                className="form-input"
+                                placeholder="0,00"
+                                value={formatCurrencyInput(closeForm.informedPix)}
+                                onChange={(e) => setCloseForm({ ...closeForm, informedPix: parseCurrencyInput(e.target.value) })}
+                                style={{ textAlign: 'right', padding: '0.5rem', fontSize: '0.875rem' }}
+                              />
+                            </td>
+                            <td style={{ 
+                              padding: '0.75rem', 
+                              textAlign: 'right', 
+                              borderBottom: '1px solid #e5e7eb',
+                              fontWeight: 600,
+                              color: diffPix === null ? '#9ca3af' : diffPix === 0 ? '#16a34a' : diffPix > 0 ? '#3b82f6' : '#dc2626'
+                            }}>
+                              {diffPix === null ? '-' : diffPix === 0 ? '✅ OK' : diffPix > 0 ? `+${formatCurrency(diffPix)} 🔵` : `${formatCurrency(diffPix)} ❌`}
+                            </td>
+                          </tr>
+                        );
+                      })()}
+
+                      {/* Fiado (só informativo) */}
+                      {(() => {
+                        const systemFiado = summary?.sales?.byPaymentMethod?.find(m => m.payment_method === 'fiado')?.total || 0;
+                        
+                        return systemFiado > 0 ? (
+                          <tr style={{ background: '#fef3c7' }}>
+                            <td style={{ padding: '0.75rem', fontWeight: 500, borderBottom: '1px solid #e5e7eb' }}>
+                              📋 Fiado (a receber)
+                            </td>
+                            <td style={{ padding: '0.75rem', textAlign: 'right', borderBottom: '1px solid #e5e7eb', fontWeight: 600, color: '#d97706' }}>
+                              {formatCurrency(systemFiado)}
+                            </td>
+                            <td style={{ padding: '0.75rem', textAlign: 'center', borderBottom: '1px solid #e5e7eb', color: '#9ca3af' }}>
+                              -
+                            </td>
+                            <td style={{ padding: '0.75rem', textAlign: 'right', borderBottom: '1px solid #e5e7eb', color: '#9ca3af' }}>
+                              -
+                            </td>
+                          </tr>
+                        ) : null;
+                      })()}
+
+                      {/* Total */}
+                      {(() => {
+                        const cashSales = summary?.sales?.byPaymentMethod?.find(m => m.payment_method === 'cash')?.total || 0;
+                        const cashFiado = fiadoPayments?.summary?.byMethod?.find(m => m.method === 'cash')?.total || 0;
+                        const deposits = summary?.movements?.deposits?.total || 0;
+                        const withdrawals = summary?.movements?.withdrawals?.total || 0;
+                        const systemCash = (openRegister?.opening_amount || 0) + cashSales + cashFiado + deposits - withdrawals;
+                        const systemCredit = summary?.sales?.byPaymentMethod?.find(m => m.payment_method === 'credit')?.total || 0;
+                        const systemDebit = summary?.sales?.byPaymentMethod?.find(m => m.payment_method === 'debit')?.total || 0;
+                        const systemPix = summary?.sales?.byPaymentMethod?.find(m => m.payment_method === 'pix')?.total || 0;
+                        const totalSystem = systemCash + systemCredit + systemDebit + systemPix;
+                        
+                        const totalInformed = 
+                          (centsToDecimal(closeForm.informedCash) || 0) +
+                          (centsToDecimal(closeForm.informedCredit) || 0) +
+                          (centsToDecimal(closeForm.informedDebit) || 0) +
+                          (centsToDecimal(closeForm.informedPix) || 0);
+                        
+                        const totalDiff = totalInformed - totalSystem;
+                        const hasAnyInformed = closeForm.informedCash || closeForm.informedCredit || closeForm.informedDebit || closeForm.informedPix;
+                        
+                        return (
+                          <tr style={{ background: '#1e293b', color: 'white' }}>
+                            <td style={{ padding: '1rem', fontWeight: 700, fontSize: '1rem' }}>
+                              TOTAL
+                            </td>
+                            <td style={{ padding: '1rem', textAlign: 'right', fontWeight: 700, fontSize: '1rem' }}>
+                              {formatCurrency(totalSystem)}
+                            </td>
+                            <td style={{ padding: '1rem', textAlign: 'right', fontWeight: 700, fontSize: '1rem' }}>
+                              {hasAnyInformed ? formatCurrency(totalInformed) : '-'}
+                            </td>
+                            <td style={{ 
+                              padding: '1rem', 
+                              textAlign: 'right', 
+                              fontWeight: 700, 
+                              fontSize: '1rem',
+                              color: !hasAnyInformed ? '#9ca3af' : totalDiff === 0 ? '#86efac' : totalDiff > 0 ? '#93c5fd' : '#fca5a5'
+                            }}>
+                              {!hasAnyInformed ? '-' : totalDiff === 0 ? '✅ CAIXA OK' : totalDiff > 0 ? `+${formatCurrency(totalDiff)} SOBRA` : `${formatCurrency(totalDiff)} FALTA`}
+                            </td>
+                          </tr>
+                        );
+                      })()}
                     </tbody>
                   </table>
                 </div>
-
-                {/* Valor contado */}
-                <div className="form-group">
-                  <label className="form-label" style={{ fontWeight: 600 }}>Valor Contado em Caixa (R$)</label>
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    className="form-input"
-                    placeholder="0,00"
-                    value={formatCurrencyInput(closeForm.closingAmount)}
-                    onChange={(e) => setCloseForm({ ...closeForm, closingAmount: parseCurrencyInput(e.target.value) })}
-                    required
-                    style={{ fontSize: '1.25rem', fontWeight: 600, textAlign: 'right' }}
-                  />
-                </div>
-                
-                {/* Diferença */}
-                {closeForm.closingAmount && (
-                  <div style={{ 
-                    padding: '0.75rem', 
-                    borderRadius: '0.5rem',
-                    marginBottom: '1rem',
-                    background: Math.abs(centsToDecimal(closeForm.closingAmount) - (summary?.expectedAmount || 0)) < 0.01 ? '#f0fdf4' : '#fef2f2',
-                    border: `1px solid ${Math.abs(centsToDecimal(closeForm.closingAmount) - (summary?.expectedAmount || 0)) < 0.01 ? '#86efac' : '#fecaca'}`
-                  }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <span style={{ fontWeight: 500 }}>Diferença:</span>
-                      <span style={{ 
-                        fontWeight: 700, 
-                        fontSize: '1.125rem',
-                        color: Math.abs(centsToDecimal(closeForm.closingAmount) - (summary?.expectedAmount || 0)) < 0.01 ? '#16a34a' : '#dc2626'
-                      }}>
-                        {formatCurrency(centsToDecimal(closeForm.closingAmount) - (summary?.expectedAmount || 0))}
-                      </span>
-                    </div>
-                    {Math.abs(centsToDecimal(closeForm.closingAmount) - (summary?.expectedAmount || 0)) >= 0.01 && (
-                      <p style={{ fontSize: '0.75rem', color: '#dc2626', marginTop: '0.25rem' }}>
-                        {centsToDecimal(closeForm.closingAmount) > (summary?.expectedAmount || 0) ? 'Sobra no caixa' : 'Falta no caixa'}
-                      </p>
-                    )}
-                  </div>
-                )}
                 
                 <div className="form-group">
                   <label className="form-label">Observações</label>
