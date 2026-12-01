@@ -231,6 +231,24 @@ function PDV() {
     });
   };
 
+  const setQuantity = (productId, newQty) => {
+    const qty = parseFloat(newQty);
+    if (isNaN(qty) || qty <= 0) return;
+    
+    setCart(prevCart => {
+      return prevCart.map(item => {
+        if (item.product_id === productId) {
+          if (qty > item.maxStock) {
+            toast.error('Estoque insuficiente');
+            return item;
+          }
+          return { ...item, quantity: qty };
+        }
+        return item;
+      });
+    });
+  };
+
   const formatQuantity = (qty, unit) => {
     if (unit === 'KG' || unit === 'L') {
       return `${qty.toFixed(3)} ${unit}`;
@@ -729,6 +747,15 @@ function PDV() {
               placeholder="Buscar produto ou ler código de barras..."
               value={searchTerm}
               onChange={(e) => handleSearch(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && filteredProducts.length > 0) {
+                  const firstProduct = filteredProducts[0];
+                  if (firstProduct.stock > 0) {
+                    addToCart(firstProduct);
+                    setSearchTerm('');
+                  }
+                }
+              }}
             />
           </div>
           <button className="btn btn-warning quick-sale-btn" onClick={handleQuickSale}>
@@ -798,7 +825,25 @@ function PDV() {
                     <button onClick={() => updateQuantity(item.product_id, -1)}>
                       <FiMinus />
                     </button>
-                    <span>{formatQuantity(item.quantity, item.unit)}</span>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      value={item.unit === 'KG' || item.unit === 'L' ? item.quantity.toFixed(3) : item.quantity}
+                      onChange={(e) => {
+                        const val = e.target.value.replace(',', '.');
+                        if (val === '' || !isNaN(parseFloat(val))) {
+                          setQuantity(item.product_id, val || 1);
+                        }
+                      }}
+                      style={{
+                        width: '50px',
+                        textAlign: 'center',
+                        border: '1px solid #d1d5db',
+                        borderRadius: '4px',
+                        padding: '0.25rem',
+                        fontSize: '0.9rem'
+                      }}
+                    />
                     <button onClick={() => updateQuantity(item.product_id, 1)}>
                       <FiPlus />
                     </button>
