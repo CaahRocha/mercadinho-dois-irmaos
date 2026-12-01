@@ -841,10 +841,9 @@ function CashRegister() {
                       {/* Dinheiro */}
                       {(() => {
                         const cashSales = summary?.sales?.byPaymentMethod?.find(m => m.payment_method === 'cash')?.total || 0;
-                        const cashFiado = fiadoPayments?.summary?.byMethod?.find(m => m.method === 'cash')?.total || 0;
                         const deposits = summary?.movements?.deposits?.total || 0;
                         const withdrawals = summary?.movements?.withdrawals?.total || 0;
-                        const systemCash = (openRegister?.opening_amount || 0) + cashSales + cashFiado + deposits - withdrawals;
+                        const systemCash = (openRegister?.opening_amount || 0) + cashSales + deposits - withdrawals;
                         const informedCash = centsToDecimal(closeForm.informedCash) || 0;
                         const diffCash = closeForm.informedCash ? informedCash - systemCash : null;
                         
@@ -853,7 +852,7 @@ function CashRegister() {
                             <td style={{ padding: '0.75rem', fontWeight: 600, borderBottom: '1px solid #e5e7eb' }}>
                               💵 Dinheiro
                               <div style={{ fontSize: '0.7rem', color: '#6b7280', fontWeight: 400 }}>
-                                (Abertura + Vendas + Fiado - Sangrias + Suprimentos)
+                                (Abertura + Vendas - Sangrias + Suprimentos)
                               </div>
                             </td>
                             <td style={{ padding: '0.75rem', textAlign: 'right', borderBottom: '1px solid #e5e7eb', fontWeight: 600, color: '#16a34a' }}>
@@ -1022,10 +1021,9 @@ function CashRegister() {
                       {/* Total */}
                       {(() => {
                         const cashSales = summary?.sales?.byPaymentMethod?.find(m => m.payment_method === 'cash')?.total || 0;
-                        const cashFiado = fiadoPayments?.summary?.byMethod?.find(m => m.method === 'cash')?.total || 0;
                         const deposits = summary?.movements?.deposits?.total || 0;
                         const withdrawals = summary?.movements?.withdrawals?.total || 0;
-                        const systemCash = (openRegister?.opening_amount || 0) + cashSales + cashFiado + deposits - withdrawals;
+                        const systemCash = (openRegister?.opening_amount || 0) + cashSales + deposits - withdrawals;
                         const systemCredit = summary?.sales?.byPaymentMethod?.find(m => m.payment_method === 'credit')?.total || 0;
                         const systemDebit = summary?.sales?.byPaymentMethod?.find(m => m.payment_method === 'debit')?.total || 0;
                         const systemPix = summary?.sales?.byPaymentMethod?.find(m => m.payment_method === 'pix')?.total || 0;
