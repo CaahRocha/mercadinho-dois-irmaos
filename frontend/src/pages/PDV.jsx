@@ -150,8 +150,7 @@ function PDV() {
 
   const addToCart = (product, customWeight = null) => {
     if (product.stock <= 0) {
-      toast.error('Produto sem estoque');
-      return;
+      toast('Produto sem estoque! Adicionando mesmo assim...', { icon: '⚠️' });
     }
 
     // Se for produto por peso (KG ou L) e não tem peso informado, abre modal
@@ -170,8 +169,7 @@ function PDV() {
       if (existingItem) {
         const newQty = existingItem.quantity + quantity;
         if (newQty > product.stock) {
-          toast.error('Quantidade máxima atingida');
-          return prevCart;
+          toast('Estoque insuficiente! Continuando mesmo assim...', { icon: '⚠️' });
         }
         return prevCart.map(item =>
           item.product_id === product.id
@@ -221,8 +219,7 @@ function PDV() {
           const newQty = Math.round((item.quantity + (delta * increment)) * 1000) / 1000;
           if (newQty <= 0) return null;
           if (newQty > item.maxStock) {
-            toast.error('Estoque insuficiente');
-            return item;
+            toast('Estoque insuficiente! Continuando mesmo assim...', { icon: '⚠️' });
           }
           return { ...item, quantity: newQty };
         }
@@ -239,8 +236,7 @@ function PDV() {
       return prevCart.map(item => {
         if (item.product_id === productId) {
           if (qty > item.maxStock) {
-            toast.error('Estoque insuficiente');
-            return item;
+            toast('Estoque insuficiente! Continuando mesmo assim...', { icon: '⚠️' });
           }
           return { ...item, quantity: qty };
         }
@@ -771,7 +767,7 @@ function PDV() {
                 <div
                   key={product.id}
                   className={`product-card ${product.stock <= 0 ? 'out-of-stock' : ''}`}
-                  onClick={() => product.stock > 0 && addToCart(product)}
+                  onClick={() => addToCart(product)}
                 >
                   <h4>{product.name}</h4>
                   <div className="price">{formatCurrency(product.price)}</div>
