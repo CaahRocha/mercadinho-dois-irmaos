@@ -1000,7 +1000,7 @@ function CashRegister() {
                       {(() => {
                         const systemFiado = summary?.sales?.byPaymentMethod?.find(m => m.payment_method === 'fiado')?.total || 0;
                         
-                        return systemFiado > 0 ? (
+                        return (
                           <tr style={{ background: '#fef3c7' }}>
                             <td style={{ padding: '0.75rem', fontWeight: 500, borderBottom: '1px solid #e5e7eb' }}>
                               📋 Fiado (a receber)
@@ -1015,7 +1015,7 @@ function CashRegister() {
                               -
                             </td>
                           </tr>
-                        ) : null;
+                        );
                       })()}
 
                       {/* Total */}
