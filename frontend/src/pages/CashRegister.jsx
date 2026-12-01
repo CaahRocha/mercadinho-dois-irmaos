@@ -62,7 +62,8 @@ function CashRegister() {
     informedCash: '',
     informedCredit: '',
     informedDebit: '',
-    informedPix: ''
+    informedPix: '',
+    informedFiado: ''
   });
 
   const [movementForm, setMovementForm] = useState({
@@ -999,6 +1000,8 @@ function CashRegister() {
                       {/* Fiado (só informativo) */}
                       {(() => {
                         const systemFiado = summary?.sales?.byPaymentMethod?.find(m => m.payment_method === 'fiado')?.total || 0;
+                        const informedFiado = centsToDecimal(closeForm.informedFiado) || 0;
+                        const diffFiado = closeForm.informedFiado ? informedFiado - systemFiado : null;
                         
                         return (
                           <tr style={{ background: '#fef3c7' }}>
@@ -1008,11 +1011,25 @@ function CashRegister() {
                             <td style={{ padding: '0.75rem', textAlign: 'right', borderBottom: '1px solid #e5e7eb', fontWeight: 600, color: '#d97706' }}>
                               {formatCurrency(systemFiado)}
                             </td>
-                            <td style={{ padding: '0.75rem', textAlign: 'center', borderBottom: '1px solid #e5e7eb', color: '#9ca3af' }}>
-                              -
+                            <td style={{ padding: '0.5rem', borderBottom: '1px solid #e5e7eb' }}>
+                              <input
+                                type="text"
+                                inputMode="numeric"
+                                className="form-input"
+                                placeholder="0,00"
+                                value={formatCurrencyInput(closeForm.informedFiado)}
+                                onChange={(e) => setCloseForm({ ...closeForm, informedFiado: parseCurrencyInput(e.target.value) })}
+                                style={{ textAlign: 'right', padding: '0.5rem', fontSize: '0.875rem' }}
+                              />
                             </td>
-                            <td style={{ padding: '0.75rem', textAlign: 'right', borderBottom: '1px solid #e5e7eb', color: '#9ca3af' }}>
-                              -
+                            <td style={{ 
+                              padding: '0.75rem', 
+                              textAlign: 'right', 
+                              borderBottom: '1px solid #e5e7eb',
+                              fontWeight: 600,
+                              color: diffFiado === null ? '#9ca3af' : diffFiado === 0 ? '#16a34a' : diffFiado > 0 ? '#3b82f6' : '#dc2626'
+                            }}>
+                              {diffFiado === null ? '-' : diffFiado === 0 ? '✅ OK' : diffFiado > 0 ? `+${formatCurrency(diffFiado)} 🔵` : `${formatCurrency(diffFiado)} ❌`}
                             </td>
                           </tr>
                         );
