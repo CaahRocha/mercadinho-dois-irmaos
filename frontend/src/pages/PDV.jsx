@@ -284,6 +284,9 @@ function PDV() {
     setPaymentMethod('cash');
     setDiscount('');
     setDiscountAuthorized(false);
+    setSearchTerm(''); // Limpa a busca também
+    setProducts([]); // Limpa os produtos da busca
+    loadProducts(); // Recarrega lista de produtos
   };
 
   // Funções de Desconto
