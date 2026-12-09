@@ -29,7 +29,7 @@ class SaleModel {
   /**
    * Listar vendas com filtros
    */
-  static findAll({ cashRegisterId, userId, startDate, endDate, status } = {}) {
+  static findAll({ cashRegisterId, userId, startDate, endDate, status, includeItems = true } = {}) {
     let query = `
       SELECT s.*, u.name as user_name
       FROM sales s
@@ -66,7 +66,16 @@ class SaleModel {
     query += ' ORDER BY s.created_at DESC';
 
     const stmt = this.db.prepare(query);
-    return stmt.all(...params);
+    const sales = stmt.all(...params);
+
+    // Inclui os itens de cada venda
+    if (includeItems) {
+      for (const sale of sales) {
+        sale.items = this.getItems(sale.id);
+      }
+    }
+
+    return sales;
   }
 
   /**

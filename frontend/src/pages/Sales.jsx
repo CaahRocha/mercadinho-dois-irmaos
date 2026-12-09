@@ -331,7 +331,18 @@ function Sales() {
                   </td>
                   <td>{sale.user_name}</td>
                   <td>Caixa {sale.cash_register_id?.substring(0, 4) || '-'}</td>
-                  <td>-</td>
+                  <td>
+                    {sale.items?.length > 0 ? (
+                      <span 
+                        className="items-preview" 
+                        title={sale.items.map(i => `${i.quantity}x ${i.product_name}`).join('\n')}
+                        style={{ cursor: 'pointer' }}
+                        onClick={() => loadSaleDetails(sale.id)}
+                      >
+                        {sale.items.length} {sale.items.length === 1 ? 'item' : 'itens'}
+                      </span>
+                    ) : '-'}
+                  </td>
                   <td className={sale.status === 'cancelled' ? 'text-danger line-through' : ''}>
                     {formatCurrency(sale.total)}
                   </td>

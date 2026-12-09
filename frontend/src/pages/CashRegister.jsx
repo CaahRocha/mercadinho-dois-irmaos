@@ -567,6 +567,7 @@ function CashRegister() {
                         {item.payment_method === 'credit' && 'Crédito'}
                         {item.payment_method === 'debit' && 'Débito'}
                         {item.payment_method === 'pix' && 'PIX'}
+                        {item.payment_method === 'fiado' && 'Fiado'}
                       </td>
                       <td>{item.count}</td>
                       <td>{formatCurrency(item.total)}</td>
