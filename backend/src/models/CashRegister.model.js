@@ -232,6 +232,19 @@ class CashRegisterModel {
       WHERE cash_register_id = ? AND status = 'cancelled'
     `).get(cashRegisterId) || { count: 0, total: 0 };
 
+    // Lucro bruto (preço de venda - preço de custo) dos itens vendidos
+    const profitData = this.db.prepare(`
+      SELECT 
+        COALESCE(SUM(si.subtotal), 0) as total_vendido,
+        COALESCE(SUM(COALESCE(p.cost_price, 0) * si.quantity), 0) as total_custo
+      FROM sale_items si
+      JOIN sales s ON si.sale_id = s.id
+      LEFT JOIN products p ON si.product_id = p.id
+      WHERE s.cash_register_id = ? AND s.status = 'completed'
+    `).get(cashRegisterId) || { total_vendido: 0, total_custo: 0 };
+
+    const grossProfit = profitData.total_vendido - profitData.total_custo;
+
     // Movimentações
     const movements = this.getMovements(cashRegisterId);
     const withdrawals = movements.filter(m => m.type === 'withdrawal');
@@ -256,7 +269,8 @@ class CashRegisterModel {
         },
         list: movements
       },
-      expectedAmount: this.calculateExpectedAmount(cashRegisterId)
+      expectedAmount: this.calculateExpectedAmount(cashRegisterId),
+      grossProfit: grossProfit
     };
   }
 }

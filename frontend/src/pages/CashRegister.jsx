@@ -488,8 +488,8 @@ function CashRegister() {
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', padding: '0.25rem 0', color: '#6b7280' }}>
                 <span>Lucro/Prejuízo bruto:</span>
-                <span style={{ color: (summary.sales.total - (summary.sales.byPaymentMethod.find(m => m.payment_method === 'fiado')?.total || 0)) >= 0 ? '#16a34a' : '#dc2626' }}>
-                  {formatCurrency(summary.sales.total - (summary.sales.byPaymentMethod.find(m => m.payment_method === 'fiado')?.total || 0))}
+                <span style={{ color: (summary.grossProfit || 0) >= 0 ? '#16a34a' : '#dc2626' }}>
+                  {formatCurrency(summary.grossProfit || 0)}
                 </span>
               </div>
             </div>
