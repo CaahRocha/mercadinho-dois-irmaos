@@ -49,12 +49,12 @@ class SaleModel {
     }
 
     if (startDate) {
-      query += ' AND DATE(s.created_at) >= ?';
+      query += " AND DATE(s.created_at, 'localtime') >= ?";
       params.push(startDate);
     }
 
     if (endDate) {
-      query += ' AND DATE(s.created_at) <= ?';
+      query += " AND DATE(s.created_at, 'localtime') <= ?";
       params.push(endDate);
     }
 

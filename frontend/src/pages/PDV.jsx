@@ -117,6 +117,10 @@ function PDV() {
     }
   };
 
+  // Controle de debounce para scanner de código de barras
+  const [lastScannedCode, setLastScannedCode] = useState('');
+  const [lastScanTime, setLastScanTime] = useState(0);
+
   const handleSearch = async (term) => {
     setSearchTerm(term);
     
@@ -124,9 +128,18 @@ function PDV() {
       try {
         // Primeiro tenta buscar por código de barras (se for só números)
         if (/^\d+$/.test(term)) {
+          // Debounce: ignora se for o mesmo código em menos de 2 segundos
+          const now = Date.now();
+          if (term === lastScannedCode && (now - lastScanTime) < 2000) {
+            setSearchTerm('');
+            return;
+          }
+          
           try {
             const response = await api.get(`/products/barcode/${term}`);
             if (response.data) {
+              setLastScannedCode(term);
+              setLastScanTime(Date.now());
               addToCart(response.data);
               setSearchTerm('');
               return;
