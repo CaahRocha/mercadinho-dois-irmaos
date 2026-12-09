@@ -86,11 +86,7 @@ function Customers() {
         address: customer.address || '',
         neighborhood: customer.neighborhood || '',
         city: customer.city || '',
-        credit_limit: '',
-        address: '',
-        neighborhood: '',
-        city: '',
-        notes: ''
+        notes: customer.notes || ''
       });
     }
     setShowModal(true);
