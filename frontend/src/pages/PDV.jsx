@@ -118,46 +118,87 @@ function PDV() {
   };
 
   // Controle de debounce para scanner de código de barras
-  const [lastScannedCode, setLastScannedCode] = useState('');
-  const [lastScanTime, setLastScanTime] = useState(0);
+  const lastScannedCodeRef = useRef('');
+  const lastScanTimeRef = useRef(0);
+  const scanBufferRef = useRef('');
+  const scanTimeoutRef = useRef(null);
+
+  // Processa o código de barras somente quando terminar de digitar/escanear
+  const processBarcode = async (code) => {
+    const cleanCode = code.trim();
+    if (!cleanCode || cleanCode.length < 3) return;
+
+    // Debounce: ignora se for o mesmo código em menos de 3 segundos
+    const now = Date.now();
+    if (cleanCode === lastScannedCodeRef.current && (now - lastScanTimeRef.current) < 3000) {
+      console.log('Debounce: ignorando código repetido', cleanCode);
+      return;
+    }
+
+    // Só processa se for número (código de barras)
+    if (/^\d+$/.test(cleanCode)) {
+      try {
+        const response = await api.get(`/products/barcode/${cleanCode}`);
+        if (response.data) {
+          lastScannedCodeRef.current = cleanCode;
+          lastScanTimeRef.current = Date.now();
+          addToCart(response.data);
+        }
+      } catch (e) {
+        // Não encontrou por barcode
+        console.log('Produto não encontrado:', cleanCode);
+      }
+    }
+  };
 
   const handleSearch = async (term) => {
     setSearchTerm(term);
     
+    // Limpa timeout anterior
+    if (scanTimeoutRef.current) {
+      clearTimeout(scanTimeoutRef.current);
+    }
+    
     if (term.length >= 2) {
+      // Se for só números (código de barras), aguarda um pouco para o scanner terminar
+      if (/^\d+$/.test(term)) {
+        scanTimeoutRef.current = setTimeout(() => {
+          processBarcode(term);
+          setSearchTerm('');
+        }, 150); // Aguarda 150ms após último caractere
+        return;
+      }
+      
+      // Busca por nome (texto)
       try {
-        // Primeiro tenta buscar por código de barras (se for só números)
-        if (/^\d+$/.test(term)) {
-          // Debounce: ignora se for o mesmo código em menos de 2 segundos
-          const now = Date.now();
-          if (term === lastScannedCode && (now - lastScanTime) < 2000) {
-            setSearchTerm('');
-            return;
-          }
-          
-          try {
-            const response = await api.get(`/products/barcode/${term}`);
-            if (response.data) {
-              setLastScannedCode(term);
-              setLastScanTime(Date.now());
-              addToCart(response.data);
-              setSearchTerm('');
-              return;
-            }
-          } catch (e) {
-            // Não encontrou por barcode, continua com busca por nome
-          }
-        }
-        
-        // Busca por nome
         const response = await api.get(`/products/search/${term}`);
         setProducts(response.data);
       } catch (error) {
-        // Se não encontrou, mostra lista vazia
         setProducts([]);
       }
     } else if (term === '') {
       loadProducts();
+    }
+  };
+
+  // Trata tecla Enter para processar imediatamente
+  const handleSearchKeyDown = (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      if (scanTimeoutRef.current) {
+        clearTimeout(scanTimeoutRef.current);
+      }
+      
+      const term = searchTerm.trim();
+      if (/^\d+$/.test(term) && term.length >= 3) {
+        processBarcode(term);
+        setSearchTerm('');
+      } else if (products.length > 0) {
+        // Se não for código de barras, adiciona o primeiro produto da lista
+        addToCart(products[0]);
+        setSearchTerm('');
+        loadProducts();
+      }
     }
   };
 
@@ -759,15 +800,7 @@ function PDV() {
               placeholder="Buscar produto ou ler código de barras..."
               value={searchTerm}
               onChange={(e) => handleSearch(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && filteredProducts.length > 0) {
-                  const firstProduct = filteredProducts[0];
-                  if (firstProduct.stock > 0) {
-                    addToCart(firstProduct);
-                    setSearchTerm('');
-                  }
-                }
-              }}
+              onKeyDown={handleSearchKeyDown}
             />
           </div>
           <button className="btn btn-warning quick-sale-btn" onClick={handleQuickSale}>
