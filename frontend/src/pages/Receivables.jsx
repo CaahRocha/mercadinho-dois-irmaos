@@ -9,7 +9,8 @@ import {
   FiClock,
   FiCheckCircle,
   FiEye,
-  FiFilter
+  FiFilter,
+  FiPrinter
 } from 'react-icons/fi';
 
 function Receivables() {
@@ -171,6 +172,136 @@ function Receivables() {
     return labels[method] || method;
   };
 
+  // Gerar relatório para impressão
+  const generateReport = () => {
+    const printWindow = window.open('', '_blank');
+    
+    const filterLabel = showOnlyWithDebt ? 'Clientes com Débito' : 'Todos os Clientes';
+    
+    printWindow.document.write(`
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <title>Relatório de Contas a Receber - Mercadinho Dois Irmãos</title>
+        <style>
+          * { margin: 0; padding: 0; box-sizing: border-box; }
+          body { 
+            font-family: Arial, sans-serif; 
+            padding: 20px;
+            font-size: 12px;
+          }
+          .header {
+            text-align: center;
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 2px solid #333;
+          }
+          .header h1 { font-size: 18px; margin-bottom: 5px; }
+          .header p { color: #666; font-size: 11px; }
+          .summary {
+            display: flex;
+            justify-content: center;
+            margin-bottom: 15px;
+            padding: 15px;
+            background: #fef3c7;
+            border-radius: 4px;
+          }
+          .summary-item {
+            text-align: center;
+          }
+          .summary-item strong {
+            display: block;
+            font-size: 20px;
+            color: #92400e;
+          }
+          table { 
+            width: 100%; 
+            border-collapse: collapse; 
+            margin-top: 10px;
+          }
+          th, td { 
+            border: 1px solid #ddd; 
+            padding: 8px; 
+            text-align: left;
+          }
+          th { 
+            background: #f59e0b; 
+            color: white;
+            font-weight: bold;
+          }
+          tr:nth-child(even) { background: #f9f9f9; }
+          .text-right { text-align: right; }
+          .text-center { text-align: center; }
+          .debt { color: #dc2626; font-weight: bold; }
+          .footer {
+            margin-top: 20px;
+            padding-top: 15px;
+            border-top: 1px solid #ddd;
+            text-align: center;
+            font-size: 10px;
+            color: #666;
+          }
+          @media print {
+            body { padding: 10px; }
+            .no-print { display: none; }
+          }
+        </style>
+      </head>
+      <body>
+        <div class="header">
+          <h1>🛒 MERCADINHO DOIS IRMÃOS</h1>
+          <p>Relatório de Contas a Receber - ${filterLabel}</p>
+          <p>Gerado em: ${new Date().toLocaleString('pt-BR')}</p>
+        </div>
+
+        <div class="summary">
+          <div class="summary-item">
+            <strong class="debt">${formatCurrency(totalDebt)}</strong>
+            <span>Total a Receber de ${customers.length} cliente(s)</span>
+          </div>
+        </div>
+
+        <table>
+          <thead>
+            <tr>
+              <th>Cliente</th>
+              <th>Telefone</th>
+              <th class="text-right">Limite</th>
+              <th class="text-right">Débito</th>
+              <th class="text-right">Disponível</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${customers.map(customer => {
+              const available = (customer.credit_limit || 0) - (customer.balance || 0);
+              return `
+                <tr>
+                  <td>${customer.name}</td>
+                  <td>${formatPhone(customer.phone)}</td>
+                  <td class="text-right">${formatCurrency(customer.credit_limit)}</td>
+                  <td class="text-right debt">${formatCurrency(customer.balance)}</td>
+                  <td class="text-right">${formatCurrency(available > 0 ? available : 0)}</td>
+                </tr>
+              `;
+            }).join('')}
+          </tbody>
+        </table>
+
+        <div class="footer">
+          <p>Sistema de Gestão - Mercadinho Dois Irmãos</p>
+        </div>
+
+        <script>
+          window.onload = function() {
+            window.print();
+          }
+        </script>
+      </body>
+      </html>
+    `);
+    printWindow.document.close();
+  };
+
   // Calcular totais
   const totalDebt = customers.reduce((sum, c) => sum + (c.balance || 0), 0);
 
@@ -181,6 +312,15 @@ function Receivables() {
           <h1>Contas a Receber</h1>
           <p>Gerencie os débitos dos clientes (fiado)</p>
         </div>
+        <button 
+          className="btn btn-secondary"
+          onClick={generateReport}
+          disabled={customers.length === 0}
+          title="Gerar relatório para impressão"
+        >
+          <FiPrinter />
+          Relatório
+        </button>
       </header>
 
       {/* Card de resumo */}
@@ -416,6 +556,7 @@ function Receivables() {
                     <thead>
                       <tr>
                         <th>Data</th>
+                        <th>Produtos</th>
                         <th>Valor</th>
                         <th>Operador</th>
                       </tr>
@@ -423,8 +564,26 @@ function Receivables() {
                     <tbody>
                       {customerHistory.sales.map(sale => (
                         <tr key={sale.id}>
-                          <td>{formatDate(sale.created_at)}</td>
-                          <td className="text-danger">{formatCurrency(sale.total)}</td>
+                          <td style={{ whiteSpace: 'nowrap' }}>{formatDate(sale.created_at)}</td>
+                          <td>
+                            {sale.items && sale.items.length > 0 ? (
+                              <div style={{ maxWidth: '250px' }}>
+                                {sale.items.map((item, idx) => (
+                                  <div key={idx} style={{ 
+                                    fontSize: '0.8rem', 
+                                    padding: '2px 0',
+                                    borderBottom: idx < sale.items.length - 1 ? '1px solid #f3f4f6' : 'none'
+                                  }}>
+                                    <span style={{ color: '#6b7280' }}>{item.quantity}x</span>{' '}
+                                    <span>{item.product_name}</span>
+                                  </div>
+                                ))}
+                              </div>
+                            ) : (
+                              <span style={{ color: '#9ca3af', fontSize: '0.8rem' }}>-</span>
+                            )}
+                          </td>
+                          <td className="text-danger" style={{ fontWeight: 600 }}>{formatCurrency(sale.total)}</td>
                           <td>{sale.user_name}</td>
                         </tr>
                       ))}

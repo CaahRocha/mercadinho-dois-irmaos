@@ -89,7 +89,7 @@ class SaleModel {
   /**
    * Criar nova venda
    */
-  static create({ cashRegisterId, userId, customerId, items, discount = 0, paymentMethod, paymentReceived }) {
+  static create({ cashRegisterId, userId, customerId, items, discount = 0, paymentMethod, paymentReceived, splitPayments }) {
     // Calcular subtotal
     let subtotal = 0;
     for (const item of items) {
@@ -100,19 +100,30 @@ class SaleModel {
     // Calcular total
     const total = Math.round((subtotal - discount) * 100) / 100;
 
-    // Calcular troco (só para dinheiro)
-    const changeAmount = paymentMethod === 'cash' 
-      ? Math.round((paymentReceived - total) * 100) / 100 
-      : 0;
+    // Para pagamento dividido, armazenar os detalhes em JSON
+    let splitPaymentsJson = null;
+    if (paymentMethod === 'split' && splitPayments) {
+      splitPaymentsJson = JSON.stringify(splitPayments);
+    }
+
+    // Calcular troco (só para dinheiro ou pagamento dividido com dinheiro)
+    let changeAmount = 0;
+    if (paymentMethod === 'cash') {
+      changeAmount = Math.round((paymentReceived - total) * 100) / 100;
+    } else if (paymentMethod === 'split' && splitPayments) {
+      const totalPaid = (splitPayments.cash || 0) + (splitPayments.pix || 0) + 
+                        (splitPayments.debit || 0) + (splitPayments.credit || 0);
+      changeAmount = Math.round((totalPaid - total) * 100) / 100;
+    }
 
     const saleId = uuidv4();
 
     // Inserir venda
     const saleStmt = this.db.prepare(`
-      INSERT INTO sales (id, cash_register_id, user_id, customer_id, subtotal, discount, total, payment_method, payment_received, change_amount)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO sales (id, cash_register_id, user_id, customer_id, subtotal, discount, total, payment_method, payment_received, change_amount, split_payments)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
-    saleStmt.run(saleId, cashRegisterId, userId, customerId || null, subtotal, discount, total, paymentMethod, paymentReceived || total, changeAmount);
+    saleStmt.run(saleId, cashRegisterId, userId, customerId || null, subtotal, discount, total, paymentMethod, paymentReceived || total, changeAmount, splitPaymentsJson);
 
     // Inserir itens e atualizar estoque
     const itemStmt = this.db.prepare(`

@@ -52,12 +52,23 @@ function PDV() {
   const [showCashModal, setShowCashModal] = useState(false);
   const [cashReceived, setCashReceived] = useState('');
   
+  // Estados para Pagamento Dividido
+  const [showSplitModal, setShowSplitModal] = useState(false);
+  const [splitPayment, setSplitPayment] = useState({
+    cash: '',
+    pix: '',
+    debit: '',
+    credit: ''
+  });
+  
   // Estados para Venda Avulsa (sem produto cadastrado)
   const [showQuickSaleModal, setShowQuickSaleModal] = useState(false);
   const [quickSaleValue, setQuickSaleValue] = useState('');
   const [quickSaleDescription, setQuickSaleDescription] = useState('');
   const [quickSaleCostPrice, setQuickSaleCostPrice] = useState('');
   const [quickSaleBarcode, setQuickSaleBarcode] = useState('');
+  const [quickSaleUnit, setQuickSaleUnit] = useState('UN');
+  const [quickSaleCategory, setQuickSaleCategory] = useState('');
   const [wantToRegister, setWantToRegister] = useState(false);
   
   // Estados para Desconto
@@ -409,6 +420,8 @@ function PDV() {
     setQuickSaleDescription('');
     setQuickSaleCostPrice('');
     setQuickSaleBarcode('');
+    setQuickSaleUnit('UN');
+    setQuickSaleCategory('');
     setWantToRegister(false);
     setShowQuickSaleModal(true);
   };
@@ -481,8 +494,8 @@ function PDV() {
           barcode: quickSaleBarcode.trim() || null,
           stock: 100,
           min_stock: 5,
-          unit: 'UN',
-          category: 'Geral'
+          unit: quickSaleUnit,
+          category: quickSaleCategory.trim() || 'Geral'
         };
         
         const response = await api.post('/products', productData);
@@ -1016,6 +1029,22 @@ function PDV() {
                   Fiado
                 </button>
               </div>
+              
+              {/* Botão Dividir Pagamento */}
+              <button
+                className="btn btn-secondary"
+                onClick={() => {
+                  if (cart.length === 0) {
+                    toast.error('Adicione produtos ao carrinho');
+                    return;
+                  }
+                  setSplitPayment({ cash: '', pix: '', debit: '', credit: '' });
+                  setShowSplitModal(true);
+                }}
+                style={{ width: '100%', marginTop: '0.5rem' }}
+              >
+                <FiDollarSign /> Dividir Pagamento
+              </button>
 
               {/* Cliente selecionado para fiado */}
               {selectedCustomer && paymentMethod === 'fiado' && (
@@ -1504,6 +1533,32 @@ function PDV() {
                     />
                     <small style={{ color: '#6b7280' }}>Quanto você pagou no produto</small>
                   </div>
+                  
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem', marginTop: '0.75rem' }}>
+                    <div className="form-group" style={{ marginBottom: 0 }}>
+                      <label className="form-label">Unidade</label>
+                      <select
+                        className="form-input form-select"
+                        value={quickSaleUnit}
+                        onChange={(e) => setQuickSaleUnit(e.target.value)}
+                      >
+                        <option value="UN">UN (Unidade)</option>
+                        <option value="KG">KG (Quilo)</option>
+                        <option value="L">L (Litro)</option>
+                        <option value="CX">CX (Caixa)</option>
+                      </select>
+                    </div>
+                    <div className="form-group" style={{ marginBottom: 0 }}>
+                      <label className="form-label">Categoria</label>
+                      <input
+                        type="text"
+                        className="form-input"
+                        placeholder="Ex: Bebidas"
+                        value={quickSaleCategory}
+                        onChange={(e) => setQuickSaleCategory(e.target.value)}
+                      />
+                    </div>
+                  </div>
                 </div>
               )}
 
@@ -1646,6 +1701,201 @@ function PDV() {
               >
                 <FiCheck />
                 Confirmar (F3)
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal de Pagamento Dividido */}
+      {showSplitModal && (
+        <div className="modal-overlay" onClick={() => setShowSplitModal(false)}>
+          <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 450 }}>
+            <div className="modal-header" style={{ background: '#8b5cf6', color: 'white' }}>
+              <h3 className="modal-title" style={{ color: 'white' }}>
+                <FiDollarSign style={{ marginRight: 8 }} />
+                Dividir Pagamento
+              </h3>
+              <button className="modal-close" onClick={() => setShowSplitModal(false)} style={{ color: 'white' }}>×</button>
+            </div>
+            <div className="modal-body">
+              <div style={{ 
+                background: '#f3f4f6', 
+                padding: '1rem', 
+                borderRadius: '8px', 
+                marginBottom: '1rem',
+                textAlign: 'center'
+              }}>
+                <span style={{ color: '#6b7280' }}>Total da Venda</span>
+                <div style={{ fontSize: '1.75rem', fontWeight: 'bold', color: '#1f2937' }}>
+                  {formatCurrency(calculateTotal())}
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                <div className="form-group" style={{ marginBottom: 0 }}>
+                  <label className="form-label" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                    💵 Dinheiro
+                  </label>
+                  <input
+                    type="text"
+                    className="form-input"
+                    placeholder="R$ 0,00"
+                    value={formatCashInput(splitPayment.cash)}
+                    onChange={(e) => {
+                      const value = e.target.value.replace(/\D/g, '');
+                      setSplitPayment({ ...splitPayment, cash: value });
+                    }}
+                    style={{ textAlign: 'right', fontSize: '1.1rem' }}
+                  />
+                </div>
+
+                <div className="form-group" style={{ marginBottom: 0 }}>
+                  <label className="form-label" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                    📱 PIX
+                  </label>
+                  <input
+                    type="text"
+                    className="form-input"
+                    placeholder="R$ 0,00"
+                    value={formatCashInput(splitPayment.pix)}
+                    onChange={(e) => {
+                      const value = e.target.value.replace(/\D/g, '');
+                      setSplitPayment({ ...splitPayment, pix: value });
+                    }}
+                    style={{ textAlign: 'right', fontSize: '1.1rem' }}
+                  />
+                </div>
+
+                <div className="form-group" style={{ marginBottom: 0 }}>
+                  <label className="form-label" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                    💳 Débito
+                  </label>
+                  <input
+                    type="text"
+                    className="form-input"
+                    placeholder="R$ 0,00"
+                    value={formatCashInput(splitPayment.debit)}
+                    onChange={(e) => {
+                      const value = e.target.value.replace(/\D/g, '');
+                      setSplitPayment({ ...splitPayment, debit: value });
+                    }}
+                    style={{ textAlign: 'right', fontSize: '1.1rem' }}
+                  />
+                </div>
+
+                <div className="form-group" style={{ marginBottom: 0 }}>
+                  <label className="form-label" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                    💳 Crédito
+                  </label>
+                  <input
+                    type="text"
+                    className="form-input"
+                    placeholder="R$ 0,00"
+                    value={formatCashInput(splitPayment.credit)}
+                    onChange={(e) => {
+                      const value = e.target.value.replace(/\D/g, '');
+                      setSplitPayment({ ...splitPayment, credit: value });
+                    }}
+                    style={{ textAlign: 'right', fontSize: '1.1rem' }}
+                  />
+                </div>
+              </div>
+
+              {/* Resumo */}
+              {(() => {
+                const cashVal = parseInt(splitPayment.cash || '0', 10) / 100;
+                const pixVal = parseInt(splitPayment.pix || '0', 10) / 100;
+                const debitVal = parseInt(splitPayment.debit || '0', 10) / 100;
+                const creditVal = parseInt(splitPayment.credit || '0', 10) / 100;
+                const totalSplit = cashVal + pixVal + debitVal + creditVal;
+                const totalVenda = calculateTotal();
+                const diff = totalSplit - totalVenda;
+
+                return (
+                  <div style={{ 
+                    marginTop: '1rem', 
+                    padding: '1rem', 
+                    background: diff === 0 ? '#dcfce7' : diff > 0 ? '#fef3c7' : '#fee2e2',
+                    borderRadius: '8px'
+                  }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.5rem' }}>
+                      <span>Total informado:</span>
+                      <strong>{formatCurrency(totalSplit)}</strong>
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.5rem' }}>
+                      <span>Total da venda:</span>
+                      <strong>{formatCurrency(totalVenda)}</strong>
+                    </div>
+                    <div style={{ 
+                      display: 'flex', 
+                      justifyContent: 'space-between', 
+                      paddingTop: '0.5rem',
+                      borderTop: '1px solid rgba(0,0,0,0.1)',
+                      fontWeight: 'bold',
+                      color: diff === 0 ? '#16a34a' : diff > 0 ? '#d97706' : '#dc2626'
+                    }}>
+                      <span>{diff > 0 ? 'Troco:' : diff < 0 ? 'Falta:' : 'OK!'}</span>
+                      <span>{diff !== 0 ? formatCurrency(Math.abs(diff)) : '✓'}</span>
+                    </div>
+                  </div>
+                );
+              })()}
+            </div>
+            <div className="modal-footer">
+              <button className="btn btn-secondary" onClick={() => setShowSplitModal(false)}>
+                Cancelar
+              </button>
+              <button 
+                className="btn btn-primary"
+                onClick={async () => {
+                  const cashVal = parseInt(splitPayment.cash || '0', 10) / 100;
+                  const pixVal = parseInt(splitPayment.pix || '0', 10) / 100;
+                  const debitVal = parseInt(splitPayment.debit || '0', 10) / 100;
+                  const creditVal = parseInt(splitPayment.credit || '0', 10) / 100;
+                  const totalSplit = cashVal + pixVal + debitVal + creditVal;
+                  const totalVenda = calculateTotal();
+
+                  if (totalSplit < totalVenda) {
+                    toast.error('O valor informado é menor que o total da venda');
+                    return;
+                  }
+
+                  setLoading(true);
+                  try {
+                    const saleData = {
+                      items: cart.map(item => ({
+                        product_id: item.product_id,
+                        product_name: item.product_name,
+                        quantity: item.quantity,
+                        unit_price: item.unit_price
+                      })),
+                      paymentMethod: 'split',
+                      splitPayments: {
+                        cash: cashVal,
+                        pix: pixVal,
+                        debit: debitVal,
+                        credit: creditVal
+                      },
+                      paymentReceived: totalSplit
+                    };
+
+                    await api.post('/sales', saleData);
+                    toast.success('Venda realizada com sucesso!');
+                    setShowSplitModal(false);
+                    clearCart();
+                    loadProducts();
+                    searchRef.current?.focus();
+                  } catch (error) {
+                    const message = error.response?.data?.message || 'Erro ao finalizar venda';
+                    toast.error(message);
+                  } finally {
+                    setLoading(false);
+                  }
+                }}
+                disabled={loading}
+              >
+                {loading ? 'Processando...' : 'Confirmar Pagamento'}
               </button>
             </div>
           </div>

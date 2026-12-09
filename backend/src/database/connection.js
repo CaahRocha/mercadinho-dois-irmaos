@@ -210,6 +210,9 @@ const initDatabase = async () => {
   try { wrapper.exec('ALTER TABLE customers ADD COLUMN city TEXT'); } catch (e) {}
   try { wrapper.exec('ALTER TABLE customers ADD COLUMN whatsapp TEXT'); } catch (e) {}
   try { wrapper.exec('ALTER TABLE customers ADD COLUMN notes TEXT'); } catch (e) {}
+  
+  // Adicionar coluna split_payments para pagamento dividido
+  try { wrapper.exec('ALTER TABLE sales ADD COLUMN split_payments TEXT'); } catch (e) {}
 
   wrapper.exec(`
     CREATE TABLE IF NOT EXISTS sales (
@@ -220,9 +223,10 @@ const initDatabase = async () => {
       subtotal REAL NOT NULL,
       discount REAL DEFAULT 0,
       total REAL NOT NULL,
-      payment_method TEXT NOT NULL CHECK (payment_method IN ('cash', 'credit', 'debit', 'pix', 'fiado')),
+      payment_method TEXT NOT NULL CHECK (payment_method IN ('cash', 'credit', 'debit', 'pix', 'fiado', 'split')),
       payment_received REAL,
       change_amount REAL DEFAULT 0,
+      split_payments TEXT,
       status TEXT DEFAULT 'completed' CHECK (status IN ('completed', 'cancelled')),
       cancelled_reason TEXT,
       created_at TEXT DEFAULT CURRENT_TIMESTAMP,

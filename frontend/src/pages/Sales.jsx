@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import api from '../services/api';
 import toast from 'react-hot-toast';
 import { useAuth } from '../context/AuthContext';
-import { FiSearch, FiCalendar, FiUser, FiPackage, FiEye, FiX, FiFilter, FiShield } from 'react-icons/fi';
+import { FiSearch, FiCalendar, FiUser, FiPackage, FiEye, FiX, FiFilter, FiShield, FiPrinter } from 'react-icons/fi';
 import './Sales.css';
 
 function Sales() {
@@ -190,9 +190,162 @@ function Sales() {
       cash: 'Dinheiro',
       credit: 'Crédito',
       debit: 'Débito',
-      pix: 'PIX'
+      pix: 'PIX',
+      split: 'Dividido'
     };
     return labels[method] || method;
+  };
+
+  // Gerar relatório para impressão
+  const generateReport = () => {
+    const printWindow = window.open('', '_blank');
+    
+    const periodLabel = filters.period === 'today' ? 'Hoje' :
+                        filters.period === 'week' ? 'Esta Semana' :
+                        filters.period === 'month' ? 'Este Mês' :
+                        filters.period === 'year' ? 'Este Ano' : 
+                        `${new Date(filters.startDate + 'T12:00:00').toLocaleDateString('pt-BR')} a ${new Date(filters.endDate + 'T12:00:00').toLocaleDateString('pt-BR')}`;
+    
+    const statusLabel = filters.status === 'completed' ? ' (Concluídas)' :
+                        filters.status === 'cancelled' ? ' (Canceladas)' : '';
+    
+    printWindow.document.write(`
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <title>Relatório de Vendas - Mercadinho Dois Irmãos</title>
+        <style>
+          * { margin: 0; padding: 0; box-sizing: border-box; }
+          body { 
+            font-family: Arial, sans-serif; 
+            padding: 20px;
+            font-size: 12px;
+          }
+          .header {
+            text-align: center;
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 2px solid #333;
+          }
+          .header h1 { font-size: 18px; margin-bottom: 5px; }
+          .header p { color: #666; font-size: 11px; }
+          .summary {
+            display: flex;
+            justify-content: space-around;
+            margin-bottom: 15px;
+            padding: 10px;
+            background: #e8f4e8;
+            border-radius: 4px;
+          }
+          .summary-item {
+            text-align: center;
+          }
+          .summary-item strong {
+            display: block;
+            font-size: 16px;
+            color: #2d7a2d;
+          }
+          table { 
+            width: 100%; 
+            border-collapse: collapse; 
+            margin-top: 10px;
+          }
+          th, td { 
+            border: 1px solid #ddd; 
+            padding: 8px; 
+            text-align: left;
+          }
+          th { 
+            background: #4a7c59; 
+            color: white;
+            font-weight: bold;
+          }
+          tr:nth-child(even) { background: #f9f9f9; }
+          .text-right { text-align: right; }
+          .text-center { text-align: center; }
+          .cancelled { text-decoration: line-through; color: #dc2626; }
+          .footer {
+            margin-top: 20px;
+            padding-top: 15px;
+            border-top: 1px solid #ddd;
+            text-align: center;
+            font-size: 10px;
+            color: #666;
+          }
+          @media print {
+            body { padding: 10px; }
+            .no-print { display: none; }
+          }
+        </style>
+      </head>
+      <body>
+        <div class="header">
+          <h1>🛒 MERCADINHO DOIS IRMÃOS</h1>
+          <p>Relatório de Vendas - ${periodLabel}${statusLabel}</p>
+          <p>Gerado em: ${new Date().toLocaleString('pt-BR')}</p>
+        </div>
+
+        <div class="summary">
+          <div class="summary-item">
+            <strong>${stats.count}</strong>
+            <span>Vendas</span>
+          </div>
+          <div class="summary-item">
+            <strong style="color: #2d7a2d">${formatCurrency(stats.total)}</strong>
+            <span>Total Vendido</span>
+          </div>
+          <div class="summary-item">
+            <strong style="color: ${stats.cancelled > 0 ? '#dc2626' : '#2d7a2d'}">${stats.cancelled}</strong>
+            <span>Canceladas</span>
+          </div>
+        </div>
+
+        <table>
+          <thead>
+            <tr>
+              <th>Data/Hora</th>
+              <th>Operador</th>
+              <th>Itens</th>
+              <th class="text-right">Total</th>
+              <th class="text-center">Pagamento</th>
+              <th class="text-center">Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${filteredSales.map(sale => {
+              const isCancelled = sale.status === 'cancelled';
+              const dateStr = sale.created_at.includes('Z') ? sale.created_at : sale.created_at + 'Z';
+              const dateObj = new Date(dateStr);
+              const dateFormatted = dateObj.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' });
+              const timeFormatted = dateObj.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
+              
+              return `
+                <tr>
+                  <td>${dateFormatted} ${timeFormatted}</td>
+                  <td>${sale.user_name}</td>
+                  <td>${sale.items?.length || '-'}</td>
+                  <td class="text-right ${isCancelled ? 'cancelled' : ''}">${formatCurrency(sale.total)}</td>
+                  <td class="text-center">${getPaymentLabel(sale.payment_method)}</td>
+                  <td class="text-center">${isCancelled ? 'Cancelada' : 'Concluída'}</td>
+                </tr>
+              `;
+            }).join('')}
+          </tbody>
+        </table>
+
+        <div class="footer">
+          <p>Sistema de Gestão - Mercadinho Dois Irmãos</p>
+        </div>
+
+        <script>
+          window.onload = function() {
+            window.print();
+          }
+        </script>
+      </body>
+      </html>
+    `);
+    printWindow.document.close();
   };
 
   // Filtrar por produto (client-side)
@@ -205,11 +358,20 @@ function Sales() {
 
   return (
     <div className="sales-page">
-      <header className="page-header">
+      <header className="page-header flex justify-between items-center">
         <div>
           <h1>Histórico de Vendas</h1>
           <p>Consulte todas as vendas realizadas</p>
         </div>
+        <button 
+          className="btn btn-secondary"
+          onClick={generateReport}
+          disabled={filteredSales.length === 0}
+          title="Gerar relatório para impressão"
+        >
+          <FiPrinter />
+          Relatório
+        </button>
       </header>
 
       {/* Cards de resumo */}

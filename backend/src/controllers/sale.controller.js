@@ -125,7 +125,8 @@ class SaleController {
         items,
         discount: discount || 0,
         paymentMethod,
-        paymentReceived: paymentMethod === 'fiado' ? 0 : paymentReceived
+        paymentReceived: paymentMethod === 'fiado' ? 0 : paymentReceived,
+        splitPayments: req.body.splitPayments // Para pagamento dividido
       });
 
       // Se for fiado, atualizar saldo do cliente
