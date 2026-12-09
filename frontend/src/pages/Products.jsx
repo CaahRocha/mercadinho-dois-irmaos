@@ -695,39 +695,22 @@ function Products() {
         )}
       </div>
 
-      {/* Resumo / Estatísticas */}
-      <div className="card mb-4" style={{ 
-        display: 'flex', 
-        gap: '1.5rem', 
-        padding: '1rem 1.5rem',
-        background: 'linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%)',
-        flexWrap: 'wrap'
-      }}>
-        <div style={{ textAlign: 'center', minWidth: 80 }}>
-          <div style={{ fontSize: '1.5rem', fontWeight: 'bold', color: '#166534' }}>{stats.totalItems}</div>
-          <div style={{ fontSize: '0.75rem', color: '#6b7280' }}>Produtos</div>
-        </div>
-        <div style={{ textAlign: 'center', minWidth: 80 }}>
-          <div style={{ fontSize: '1.5rem', fontWeight: 'bold', color: '#166534' }}>{stats.totalStock}</div>
-          <div style={{ fontSize: '0.75rem', color: '#6b7280' }}>Itens em Estoque</div>
-        </div>
-        <div style={{ textAlign: 'center', minWidth: 100 }}>
-          <div style={{ fontSize: '1.5rem', fontWeight: 'bold', color: '#166534' }}>{formatCurrency(stats.totalValue)}</div>
-          <div style={{ fontSize: '0.75rem', color: '#6b7280' }}>Valor Total</div>
-        </div>
-        {stats.lowStockCount > 0 && (
+      {/* Resumo - só aparece quando tem produtos selecionados */}
+      {selectedProducts.length > 0 && (
+        <div className="card mb-4" style={{ 
+          display: 'flex', 
+          gap: '1.5rem', 
+          padding: '1rem 1.5rem',
+          background: 'linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%)',
+          flexWrap: 'wrap',
+          alignItems: 'center'
+        }}>
           <div style={{ textAlign: 'center', minWidth: 80 }}>
-            <div style={{ fontSize: '1.5rem', fontWeight: 'bold', color: '#ea580c' }}>{stats.lowStockCount}</div>
-            <div style={{ fontSize: '0.75rem', color: '#6b7280' }}>⚠️ Estoque Baixo</div>
+            <div style={{ fontSize: '1.5rem', fontWeight: 'bold', color: '#166534' }}>{selectedProducts.length}</div>
+            <div style={{ fontSize: '0.75rem', color: '#6b7280' }}>Selecionados</div>
           </div>
-        )}
-        {stats.outOfStockCount > 0 && (
-          <div style={{ textAlign: 'center', minWidth: 80 }}>
-            <div style={{ fontSize: '1.5rem', fontWeight: 'bold', color: '#dc2626' }}>{stats.outOfStockCount}</div>
-            <div style={{ fontSize: '0.75rem', color: '#6b7280' }}>❌ Sem Estoque</div>
-          </div>
-        )}
-      </div>
+        </div>
+      )}
 
       {/* Info de seleção */}
       {isManager && filteredProducts.length > 0 && (

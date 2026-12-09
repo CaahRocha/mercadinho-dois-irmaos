@@ -60,7 +60,7 @@ function Dashboard() {
     try {
       // Busca vendas de hoje
       const today = new Date().toISOString().split('T')[0];
-      const response = await api.get(`/sales?date=${today}`);
+      const response = await api.get(`/sales?startDate=${today}&endDate=${today}`);
       setSalesList(response.data);
       setShowSalesModal(true);
     } catch (error) {
