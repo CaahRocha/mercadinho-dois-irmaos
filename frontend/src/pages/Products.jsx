@@ -1,8 +1,8 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import api from '../services/api';
 import toast from 'react-hot-toast';
 import { useAuth } from '../context/AuthContext';
-import { FiPlus, FiEdit2, FiTrash2, FiSearch, FiDollarSign, FiTag } from 'react-icons/fi';
+import { FiPlus, FiEdit2, FiTrash2, FiSearch, FiDollarSign, FiTag, FiPrinter, FiFilter, FiChevronDown, FiChevronUp } from 'react-icons/fi';
 
 function Products() {
   const { isManager } = useAuth();
@@ -31,6 +31,13 @@ function Products() {
   const [batchPrice, setBatchPrice] = useState('');
   const [categoryToRename, setCategoryToRename] = useState('');
   const [newCategoryName, setNewCategoryName] = useState('');
+
+  // Estados para filtros avançados
+  const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
+  const [priceMin, setPriceMin] = useState('');
+  const [priceMax, setPriceMax] = useState('');
+  const [stockFilter, setStockFilter] = useState(''); // '', 'normal', 'baixo', 'zerado'
+  const [sortBy, setSortBy] = useState('name'); // 'name', 'price_asc', 'price_desc', 'stock_asc', 'stock_desc'
 
   useEffect(() => {
     loadProducts();
@@ -188,10 +195,10 @@ function Products() {
   };
 
   const toggleSelectAll = () => {
-    if (selectedProducts.length === products.length) {
+    if (selectedProducts.length === filteredProducts.length) {
       setSelectedProducts([]);
     } else {
-      setSelectedProducts(products.map(p => p.id));
+      setSelectedProducts(filteredProducts.map(p => p.id));
     }
   };
 
@@ -277,7 +284,242 @@ function Products() {
 
   // Produtos selecionados (para exibir no modal)
   const getSelectedProductsDetails = () => {
-    return products.filter(p => selectedProducts.includes(p.id));
+    return filteredProducts.filter(p => selectedProducts.includes(p.id));
+  };
+
+  // Produtos filtrados e ordenados
+  const filteredProducts = useMemo(() => {
+    let result = [...products];
+
+    // Filtro por preço mínimo
+    if (priceMin) {
+      const min = parseFloat(priceMin);
+      result = result.filter(p => p.price >= min);
+    }
+
+    // Filtro por preço máximo
+    if (priceMax) {
+      const max = parseFloat(priceMax);
+      result = result.filter(p => p.price <= max);
+    }
+
+    // Filtro por situação do estoque
+    if (stockFilter === 'zerado') {
+      result = result.filter(p => p.stock === 0);
+    } else if (stockFilter === 'baixo') {
+      result = result.filter(p => p.stock > 0 && p.stock <= p.min_stock);
+    } else if (stockFilter === 'normal') {
+      result = result.filter(p => p.stock > p.min_stock);
+    }
+
+    // Ordenação
+    switch (sortBy) {
+      case 'name':
+        result.sort((a, b) => a.name.localeCompare(b.name));
+        break;
+      case 'price_asc':
+        result.sort((a, b) => a.price - b.price);
+        break;
+      case 'price_desc':
+        result.sort((a, b) => b.price - a.price);
+        break;
+      case 'stock_asc':
+        result.sort((a, b) => a.stock - b.stock);
+        break;
+      case 'stock_desc':
+        result.sort((a, b) => b.stock - a.stock);
+        break;
+      default:
+        break;
+    }
+
+    return result;
+  }, [products, priceMin, priceMax, stockFilter, sortBy]);
+
+  // Estatísticas para o resumo
+  const stats = useMemo(() => {
+    const totalItems = filteredProducts.length;
+    const totalStock = filteredProducts.reduce((sum, p) => sum + p.stock, 0);
+    const totalValue = filteredProducts.reduce((sum, p) => sum + (p.price * p.stock), 0);
+    const lowStockCount = filteredProducts.filter(p => p.stock > 0 && p.stock <= p.min_stock).length;
+    const outOfStockCount = filteredProducts.filter(p => p.stock === 0).length;
+
+    return { totalItems, totalStock, totalValue, lowStockCount, outOfStockCount };
+  }, [filteredProducts]);
+
+  // Limpar filtros avançados
+  const clearAdvancedFilters = () => {
+    setPriceMin('');
+    setPriceMax('');
+    setStockFilter('');
+    setSortBy('name');
+  };
+
+  // Verificar se tem filtros ativos
+  const hasActiveFilters = priceMin || priceMax || stockFilter || sortBy !== 'name';
+
+  // Gerar relatório para impressão
+  const generateReport = () => {
+    const printWindow = window.open('', '_blank');
+    
+    const categoryTitle = selectedCategory ? ` - Categoria: ${selectedCategory}` : '';
+    const stockFilterTitle = stockFilter === 'zerado' ? ' (Estoque Zerado)' : 
+                            stockFilter === 'baixo' ? ' (Estoque Baixo)' : 
+                            stockFilter === 'normal' ? ' (Estoque Normal)' : '';
+    
+    printWindow.document.write(`
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <title>Relatório de Produtos - Mercadinho Dois Irmãos</title>
+        <style>
+          * { margin: 0; padding: 0; box-sizing: border-box; }
+          body { 
+            font-family: Arial, sans-serif; 
+            padding: 20px;
+            font-size: 12px;
+          }
+          .header {
+            text-align: center;
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 2px solid #333;
+          }
+          .header h1 { font-size: 18px; margin-bottom: 5px; }
+          .header p { color: #666; font-size: 11px; }
+          .filters-info {
+            background: #f5f5f5;
+            padding: 10px;
+            margin-bottom: 15px;
+            border-radius: 4px;
+            font-size: 11px;
+          }
+          .summary {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 15px;
+            padding: 10px;
+            background: #e8f4e8;
+            border-radius: 4px;
+          }
+          .summary-item {
+            text-align: center;
+          }
+          .summary-item strong {
+            display: block;
+            font-size: 16px;
+            color: #2d7a2d;
+          }
+          table { 
+            width: 100%; 
+            border-collapse: collapse; 
+            margin-top: 10px;
+          }
+          th, td { 
+            border: 1px solid #ddd; 
+            padding: 8px; 
+            text-align: left;
+          }
+          th { 
+            background: #4a7c59; 
+            color: white;
+            font-weight: bold;
+          }
+          tr:nth-child(even) { background: #f9f9f9; }
+          tr:hover { background: #f0f0f0; }
+          .text-right { text-align: right; }
+          .text-center { text-align: center; }
+          .stock-low { color: #dc2626; font-weight: bold; }
+          .stock-zero { color: #dc2626; background: #fee2e2; }
+          .footer {
+            margin-top: 20px;
+            padding-top: 15px;
+            border-top: 1px solid #ddd;
+            text-align: center;
+            font-size: 10px;
+            color: #666;
+          }
+          @media print {
+            body { padding: 10px; }
+            .no-print { display: none; }
+          }
+        </style>
+      </head>
+      <body>
+        <div class="header">
+          <h1>🛒 MERCADINHO DOIS IRMÃOS</h1>
+          <p>Relatório de Produtos${categoryTitle}${stockFilterTitle}</p>
+          <p>Gerado em: ${new Date().toLocaleString('pt-BR')}</p>
+        </div>
+
+        <div class="summary">
+          <div class="summary-item">
+            <strong>${stats.totalItems}</strong>
+            <span>Produtos</span>
+          </div>
+          <div class="summary-item">
+            <strong>${stats.totalStock}</strong>
+            <span>Itens em Estoque</span>
+          </div>
+          <div class="summary-item">
+            <strong>${formatCurrency(stats.totalValue)}</strong>
+            <span>Valor Total</span>
+          </div>
+          <div class="summary-item">
+            <strong style="color: ${stats.lowStockCount > 0 ? '#dc2626' : '#2d7a2d'}">${stats.lowStockCount}</strong>
+            <span>Estoque Baixo</span>
+          </div>
+          <div class="summary-item">
+            <strong style="color: ${stats.outOfStockCount > 0 ? '#dc2626' : '#2d7a2d'}">${stats.outOfStockCount}</strong>
+            <span>Sem Estoque</span>
+          </div>
+        </div>
+
+        <table>
+          <thead>
+            <tr>
+              <th>Código</th>
+              <th>Produto</th>
+              <th>Categoria</th>
+              <th class="text-right">Preço</th>
+              <th class="text-center">Estoque</th>
+              <th class="text-right">Valor Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${filteredProducts.map(p => {
+              const isLowStock = p.stock > 0 && p.stock <= p.min_stock;
+              const isZeroStock = p.stock === 0;
+              const rowClass = isZeroStock ? 'stock-zero' : '';
+              const stockClass = isLowStock ? 'stock-low' : (isZeroStock ? 'stock-low' : '');
+              
+              return `
+                <tr class="${rowClass}">
+                  <td>${p.barcode || '-'}</td>
+                  <td>${p.name}</td>
+                  <td>${p.category || '-'}</td>
+                  <td class="text-right">${formatCurrency(p.price)}</td>
+                  <td class="text-center ${stockClass}">${p.stock} ${p.unit}</td>
+                  <td class="text-right">${formatCurrency(p.price * p.stock)}</td>
+                </tr>
+              `;
+            }).join('')}
+          </tbody>
+        </table>
+
+        <div class="footer">
+          <p>Sistema de Gestão - Mercadinho Dois Irmãos</p>
+        </div>
+
+        <script>
+          window.onload = function() {
+            window.print();
+          }
+        </script>
+      </body>
+      </html>
+    `);
+    printWindow.document.close();
   };
 
   return (
@@ -335,6 +577,37 @@ function Products() {
               ))}
             </select>
           </div>
+          
+          <button 
+            className={`btn ${showAdvancedFilters ? 'btn-primary' : 'btn-secondary'}`}
+            onClick={() => setShowAdvancedFilters(!showAdvancedFilters)}
+            style={{ position: 'relative' }}
+          >
+            <FiFilter />
+            Filtros
+            {hasActiveFilters && (
+              <span style={{
+                position: 'absolute',
+                top: -5,
+                right: -5,
+                width: 10,
+                height: 10,
+                background: '#ef4444',
+                borderRadius: '50%'
+              }} />
+            )}
+            {showAdvancedFilters ? <FiChevronUp /> : <FiChevronDown />}
+          </button>
+
+          <button 
+            className="btn btn-secondary"
+            onClick={generateReport}
+            title="Gerar relatório para impressão"
+          >
+            <FiPrinter />
+            Relatório
+          </button>
+
           {isManager && selectedCategory && (
             <button 
               className="btn btn-secondary"
@@ -346,10 +619,118 @@ function Products() {
             </button>
           )}
         </div>
+
+        {/* Filtros Avançados */}
+        {showAdvancedFilters && (
+          <div style={{ 
+            marginTop: '1rem', 
+            paddingTop: '1rem', 
+            borderTop: '1px solid #e5e7eb',
+            display: 'flex',
+            gap: '1rem',
+            flexWrap: 'wrap',
+            alignItems: 'flex-end'
+          }}>
+            <div className="form-group" style={{ marginBottom: 0, minWidth: 120 }}>
+              <label className="form-label" style={{ fontSize: '0.8rem' }}>Preço Mínimo</label>
+              <input
+                type="number"
+                step="0.01"
+                min="0"
+                className="form-input"
+                placeholder="R$ 0,00"
+                value={priceMin}
+                onChange={(e) => setPriceMin(e.target.value)}
+              />
+            </div>
+            <div className="form-group" style={{ marginBottom: 0, minWidth: 120 }}>
+              <label className="form-label" style={{ fontSize: '0.8rem' }}>Preço Máximo</label>
+              <input
+                type="number"
+                step="0.01"
+                min="0"
+                className="form-input"
+                placeholder="R$ 999,00"
+                value={priceMax}
+                onChange={(e) => setPriceMax(e.target.value)}
+              />
+            </div>
+            <div className="form-group" style={{ marginBottom: 0, minWidth: 150 }}>
+              <label className="form-label" style={{ fontSize: '0.8rem' }}>Situação do Estoque</label>
+              <select
+                className="form-input form-select"
+                value={stockFilter}
+                onChange={(e) => setStockFilter(e.target.value)}
+              >
+                <option value="">Todos</option>
+                <option value="normal">✅ Estoque Normal</option>
+                <option value="baixo">⚠️ Estoque Baixo</option>
+                <option value="zerado">❌ Sem Estoque</option>
+              </select>
+            </div>
+            <div className="form-group" style={{ marginBottom: 0, minWidth: 150 }}>
+              <label className="form-label" style={{ fontSize: '0.8rem' }}>Ordenar por</label>
+              <select
+                className="form-input form-select"
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value)}
+              >
+                <option value="name">Nome (A-Z)</option>
+                <option value="price_asc">Preço (menor → maior)</option>
+                <option value="price_desc">Preço (maior → menor)</option>
+                <option value="stock_asc">Estoque (menor → maior)</option>
+                <option value="stock_desc">Estoque (maior → menor)</option>
+              </select>
+            </div>
+            {hasActiveFilters && (
+              <button 
+                className="btn btn-sm btn-secondary"
+                onClick={clearAdvancedFilters}
+                style={{ marginBottom: '0.25rem' }}
+              >
+                Limpar Filtros
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Resumo / Estatísticas */}
+      <div className="card mb-4" style={{ 
+        display: 'flex', 
+        gap: '1.5rem', 
+        padding: '1rem 1.5rem',
+        background: 'linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%)',
+        flexWrap: 'wrap'
+      }}>
+        <div style={{ textAlign: 'center', minWidth: 80 }}>
+          <div style={{ fontSize: '1.5rem', fontWeight: 'bold', color: '#166534' }}>{stats.totalItems}</div>
+          <div style={{ fontSize: '0.75rem', color: '#6b7280' }}>Produtos</div>
+        </div>
+        <div style={{ textAlign: 'center', minWidth: 80 }}>
+          <div style={{ fontSize: '1.5rem', fontWeight: 'bold', color: '#166534' }}>{stats.totalStock}</div>
+          <div style={{ fontSize: '0.75rem', color: '#6b7280' }}>Itens em Estoque</div>
+        </div>
+        <div style={{ textAlign: 'center', minWidth: 100 }}>
+          <div style={{ fontSize: '1.5rem', fontWeight: 'bold', color: '#166534' }}>{formatCurrency(stats.totalValue)}</div>
+          <div style={{ fontSize: '0.75rem', color: '#6b7280' }}>Valor Total</div>
+        </div>
+        {stats.lowStockCount > 0 && (
+          <div style={{ textAlign: 'center', minWidth: 80 }}>
+            <div style={{ fontSize: '1.5rem', fontWeight: 'bold', color: '#ea580c' }}>{stats.lowStockCount}</div>
+            <div style={{ fontSize: '0.75rem', color: '#6b7280' }}>⚠️ Estoque Baixo</div>
+          </div>
+        )}
+        {stats.outOfStockCount > 0 && (
+          <div style={{ textAlign: 'center', minWidth: 80 }}>
+            <div style={{ fontSize: '1.5rem', fontWeight: 'bold', color: '#dc2626' }}>{stats.outOfStockCount}</div>
+            <div style={{ fontSize: '0.75rem', color: '#6b7280' }}>❌ Sem Estoque</div>
+          </div>
+        )}
       </div>
 
       {/* Info de seleção */}
-      {isManager && products.length > 0 && (
+      {isManager && filteredProducts.length > 0 && (
         <div className="card mb-4" style={{ padding: '0.75rem 1rem', background: '#f0f9ff' }}>
           <div className="flex justify-between items-center">
             <span style={{ color: '#0369a1', fontSize: '0.9rem' }}>
@@ -357,12 +738,12 @@ function Products() {
                 ? `${selectedProducts.length} produto(s) selecionado(s)` 
                 : 'Marque os produtos para alterar o preço em lote'}
             </span>
-            {products.length > 0 && (
+            {filteredProducts.length > 0 && (
               <button 
                 className="btn btn-sm btn-secondary"
                 onClick={toggleSelectAll}
               >
-                {selectedProducts.length === products.length ? 'Desmarcar Todos' : 'Selecionar Todos'}
+                {selectedProducts.length === filteredProducts.length ? 'Desmarcar Todos' : 'Selecionar Todos'}
               </button>
             )}
           </div>
@@ -379,7 +760,7 @@ function Products() {
                   <th style={{ width: 40 }}>
                     <input 
                       type="checkbox"
-                      checked={products.length > 0 && selectedProducts.length === products.length}
+                      checked={filteredProducts.length > 0 && selectedProducts.length === filteredProducts.length}
                       onChange={toggleSelectAll}
                       title="Selecionar todos"
                     />
@@ -394,11 +775,14 @@ function Products() {
               </tr>
             </thead>
             <tbody>
-              {products.map(product => (
+              {filteredProducts.map(product => (
                 <tr 
                   key={product.id} 
                   className={selectedProducts.includes(product.id) ? 'selected-row' : ''}
-                  style={selectedProducts.includes(product.id) ? { backgroundColor: '#eff6ff' } : {}}
+                  style={{
+                    ...(selectedProducts.includes(product.id) ? { backgroundColor: '#eff6ff' } : {}),
+                    ...(product.stock === 0 ? { backgroundColor: '#fef2f2' } : {})
+                  }}
                 >
                   {isManager && (
                     <td>
@@ -414,7 +798,8 @@ function Products() {
                   <td>{product.category || '-'}</td>
                   <td>{formatCurrency(product.price)}</td>
                   <td>
-                    <span className={product.stock <= product.min_stock ? 'text-danger' : ''}>
+                    <span className={product.stock === 0 ? 'text-danger' : (product.stock <= product.min_stock ? 'text-warning' : '')}>
+                      {product.stock === 0 ? '❌ ' : (product.stock <= product.min_stock ? '⚠️ ' : '')}
                       {product.stock} {product.unit}
                     </span>
                   </td>
@@ -438,7 +823,7 @@ function Products() {
                   )}
                 </tr>
               ))}
-              {products.length === 0 && (
+              {filteredProducts.length === 0 && (
                 <tr>
                   <td colSpan={isManager ? 7 : 5} className="text-center text-muted">
                     Nenhum produto encontrado
