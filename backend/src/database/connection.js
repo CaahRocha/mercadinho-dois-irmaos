@@ -214,6 +214,55 @@ const initDatabase = async () => {
   // Adicionar coluna split_payments para pagamento dividido
   try { wrapper.exec('ALTER TABLE sales ADD COLUMN split_payments TEXT'); } catch (e) {}
 
+  // Migração: Recriar tabela sales para atualizar CHECK constraint (adicionar 'split')
+  // Verificar se a tabela antiga tem o constraint sem 'split'
+  try {
+    const tableInfo = wrapper.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='sales'").get();
+    if (tableInfo && tableInfo.sql && !tableInfo.sql.includes("'split'")) {
+      console.log('Migrando tabela sales para adicionar suporte a pagamento dividido...');
+      
+      // Renomear tabela antiga
+      wrapper.exec('ALTER TABLE sales RENAME TO sales_old');
+      
+      // Criar nova tabela com constraint atualizado
+      wrapper.exec(`
+        CREATE TABLE sales (
+          id TEXT PRIMARY KEY,
+          cash_register_id TEXT NOT NULL,
+          user_id TEXT NOT NULL,
+          customer_id TEXT,
+          subtotal REAL NOT NULL,
+          discount REAL DEFAULT 0,
+          total REAL NOT NULL,
+          payment_method TEXT NOT NULL CHECK (payment_method IN ('cash', 'credit', 'debit', 'pix', 'fiado', 'split')),
+          payment_received REAL,
+          change_amount REAL DEFAULT 0,
+          split_payments TEXT,
+          status TEXT DEFAULT 'completed' CHECK (status IN ('completed', 'cancelled')),
+          cancelled_reason TEXT,
+          created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+          FOREIGN KEY (cash_register_id) REFERENCES cash_registers(id),
+          FOREIGN KEY (user_id) REFERENCES users(id),
+          FOREIGN KEY (customer_id) REFERENCES customers(id)
+        )
+      `);
+      
+      // Copiar dados da tabela antiga
+      wrapper.exec(`
+        INSERT INTO sales (id, cash_register_id, user_id, customer_id, subtotal, discount, total, payment_method, payment_received, change_amount, split_payments, status, cancelled_reason, created_at)
+        SELECT id, cash_register_id, user_id, customer_id, subtotal, discount, total, payment_method, payment_received, change_amount, split_payments, status, cancelled_reason, created_at
+        FROM sales_old
+      `);
+      
+      // Remover tabela antiga
+      wrapper.exec('DROP TABLE sales_old');
+      
+      console.log('Migração da tabela sales concluída!');
+    }
+  } catch (e) {
+    console.log('Tabela sales já está atualizada ou é nova');
+  }
+
   wrapper.exec(`
     CREATE TABLE IF NOT EXISTS sales (
       id TEXT PRIMARY KEY,
