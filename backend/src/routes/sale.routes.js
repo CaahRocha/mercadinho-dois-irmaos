@@ -34,7 +34,7 @@ router.post('/', [
   body('items.*.unit_price')
     .isFloat({ min: 0 }).withMessage('Preço unitário deve ser positivo'),
   body('paymentMethod')
-    .isIn(['cash', 'credit', 'debit', 'pix', 'fiado'])
+    .isIn(['cash', 'credit', 'debit', 'pix', 'fiado', 'split'])
     .withMessage('Forma de pagamento inválida'),
   body('paymentReceived')
     .optional()
