@@ -78,6 +78,9 @@ function PDV() {
   const [discountPassword, setDiscountPassword] = useState('');
   const [discountAuthorized, setDiscountAuthorized] = useState(false);
   
+  // Estado para acréscimo de cigarro no crédito
+  const [creditCigarroExtra, setCreditCigarroExtra] = useState(false);
+  
   // Estados para Cancelar Item
   const [showCancelModal, setShowCancelModal] = useState(false);
   const [cancelCode, setCancelCode] = useState('');
@@ -249,7 +252,8 @@ function PDV() {
         unit_price: product.price,
         quantity: quantity,
         maxStock: product.stock,
-        unit: product.unit
+        unit: product.unit,
+        category: product.category || ''
       }];
     });
 
@@ -362,6 +366,7 @@ function PDV() {
     setPaymentMethod('cash');
     setDiscount('');
     setDiscountAuthorized(false);
+    setCreditCigarroExtra(false);
     setSearchTerm(''); // Limpa a busca também
     setProducts([]); // Limpa os produtos da busca
     loadProducts(); // Recarrega lista de produtos
@@ -551,7 +556,35 @@ function PDV() {
   const calculateTotal = () => {
     const subtotal = calculateSubtotal();
     const discountValue = calculateDiscountValue();
-    return Math.max(0, subtotal - discountValue);
+    const cigarroExtra = calculateCigarroExtra();
+    return Math.max(0, subtotal - discountValue + cigarroExtra);
+  };
+
+  // Calcula acréscimo de R$1 por cigarro quando pagar no crédito
+  const calculateCigarroExtra = () => {
+    if (!creditCigarroExtra || paymentMethod !== 'credit') return 0;
+    
+    // Conta quantos cigarros tem no carrinho (categoria "Cigarro" ou "Cigarros")
+    const cigarroItems = cart.filter(item => 
+      item.category && (
+        item.category.toLowerCase() === 'cigarro' || 
+        item.category.toLowerCase() === 'cigarros'
+      )
+    );
+    
+    // Soma a quantidade total de cigarros e multiplica por R$1
+    const totalCigarros = cigarroItems.reduce((sum, item) => sum + item.quantity, 0);
+    return totalCigarros * 1; // R$1 por unidade
+  };
+
+  // Verifica se tem cigarro no carrinho
+  const hasCigarroInCart = () => {
+    return cart.some(item => 
+      item.category && (
+        item.category.toLowerCase() === 'cigarro' || 
+        item.category.toLowerCase() === 'cigarros'
+      )
+    );
   };
 
   const formatCurrency = (value) => {
@@ -700,6 +733,7 @@ function PDV() {
 
     setPaymentMethod('pix');
     setSelectedCustomer(null);
+    setCreditCigarroExtra(false);
     setPixQrCode(pixQrImage);
     setShowPixModal(true);
   };
@@ -718,6 +752,7 @@ function PDV() {
     setPaymentMethod('cash');
     setSelectedCustomer(null);
     setCashReceived('');
+    setCreditCigarroExtra(false);
     setShowCashModal(true);
   };
 
@@ -1011,6 +1046,14 @@ function PDV() {
                   </div>
                 )}
                 
+                {/* Acréscimo cigarro no crédito */}
+                {creditCigarroExtra && paymentMethod === 'credit' && calculateCigarroExtra() > 0 && (
+                  <div className="cart-row" style={{ color: '#dc2626' }}>
+                    <span>Acréscimo cigarro (crédito):</span>
+                    <span>+{formatCurrency(calculateCigarroExtra())}</span>
+                  </div>
+                )}
+                
                 <div className="cart-row total">
                   <span>Total:</span>
                   <span>{formatCurrency(calculateTotal())}</span>
@@ -1032,7 +1075,7 @@ function PDV() {
                 </button>
                 <button
                   className={`payment-btn ${paymentMethod === 'debit' ? 'selected' : ''}`}
-                  onClick={() => { setPaymentMethod('debit'); setSelectedCustomer(null); }}
+                  onClick={() => { setPaymentMethod('debit'); setSelectedCustomer(null); setCreditCigarroExtra(false); }}
                 >
                   Débito
                 </button>
@@ -1050,6 +1093,36 @@ function PDV() {
                   Fiado
                 </button>
               </div>
+              
+              {/* Opção de acréscimo de cigarro no crédito */}
+              {paymentMethod === 'credit' && hasCigarroInCart() && (
+                <div 
+                  style={{ 
+                    marginTop: '0.75rem',
+                    padding: '0.75rem',
+                    background: creditCigarroExtra ? '#fef3c7' : '#f3f4f6',
+                    borderRadius: '8px',
+                    border: creditCigarroExtra ? '2px solid #f59e0b' : '1px solid #e5e7eb'
+                  }}
+                >
+                  <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer' }}>
+                    <input
+                      type="checkbox"
+                      checked={creditCigarroExtra}
+                      onChange={(e) => setCreditCigarroExtra(e.target.checked)}
+                      style={{ width: '18px', height: '18px', cursor: 'pointer' }}
+                    />
+                    <span style={{ fontWeight: 500 }}>
+                      Acréscimo cigarro (+R$ 1,00 por unidade)
+                    </span>
+                  </label>
+                  {creditCigarroExtra && (
+                    <p style={{ margin: '0.5rem 0 0 1.75rem', fontSize: '0.85rem', color: '#92400e' }}>
+                      +{formatCurrency(calculateCigarroExtra())} será adicionado ao total
+                    </p>
+                  )}
+                </div>
+              )}
               
               {/* Botão Dividir Pagamento */}
               <button
