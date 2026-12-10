@@ -294,6 +294,19 @@ function PDV() {
   };
 
   const setQuantity = (productId, newQty) => {
+    // Se for string vazia, apenas atualiza visualmente (permitir edição)
+    if (newQty === '' || newQty === null) {
+      setCart(prevCart => {
+        return prevCart.map(item => {
+          if (item.product_id === productId) {
+            return { ...item, tempQty: '' };
+          }
+          return item;
+        });
+      });
+      return;
+    }
+    
     const qty = parseFloat(newQty);
     if (isNaN(qty) || qty <= 0) return;
     
@@ -303,7 +316,7 @@ function PDV() {
           if (qty > item.maxStock) {
             toast('Estoque insuficiente! Continuando mesmo assim...', { icon: '⚠️' });
           }
-          return { ...item, quantity: qty };
+          return { ...item, quantity: qty, tempQty: undefined };
         }
         return item;
       });
@@ -885,16 +898,24 @@ function PDV() {
                     </button>
                     <input
                       type="text"
-                      inputMode="numeric"
-                      value={item.unit === 'KG' || item.unit === 'L' ? item.quantity.toFixed(3) : item.quantity}
+                      inputMode="decimal"
+                      value={item.tempQty !== undefined ? item.tempQty : (item.unit === 'KG' || item.unit === 'L' ? item.quantity.toFixed(3) : item.quantity)}
                       onChange={(e) => {
                         const val = e.target.value.replace(',', '.');
-                        if (val === '' || !isNaN(parseFloat(val))) {
-                          setQuantity(item.product_id, val || 1);
+                        if (val === '' || !isNaN(parseFloat(val)) || val === '.') {
+                          setQuantity(item.product_id, val);
+                        }
+                      }}
+                      onFocus={(e) => e.target.select()}
+                      onBlur={(e) => {
+                        // Ao sair do campo, se estiver vazio ou inválido, volta para 1
+                        const val = parseFloat(e.target.value.replace(',', '.'));
+                        if (isNaN(val) || val <= 0) {
+                          setQuantity(item.product_id, 1);
                         }
                       }}
                       style={{
-                        width: '50px',
+                        width: '60px',
                         textAlign: 'center',
                         border: '1px solid #d1d5db',
                         borderRadius: '4px',
