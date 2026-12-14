@@ -1,5 +1,6 @@
 const { getDb } = require('../database/connection');
 const { v4: uuidv4 } = require('uuid');
+const { normalizeText } = require('../utils/text');
 
 class ProductModel {
   static get db() {
@@ -34,14 +35,20 @@ class ProductModel {
       }
     }
     
-    // Busca por nome ou barcode parcial
+    // Busca ignorando acento e maiúsculas; barcode continua exato acima.
+    const normalizedTerm = normalizeText(term);
     const stmt = this.db.prepare(`
-      SELECT * FROM products 
-      WHERE (name LIKE ? OR barcode LIKE ?) AND active = 1 
+      SELECT * FROM products
+      WHERE active = 1
       ORDER BY name
-      LIMIT 20
     `);
-    return stmt.all(`%${term}%`, `%${term}%`);
+    return stmt.all()
+      .filter(product =>
+        normalizeText(product.name).includes(normalizedTerm) ||
+        normalizeText(product.category || '').includes(normalizedTerm) ||
+        String(product.barcode || '').includes(String(term).trim())
+      )
+      .slice(0, 20);
   }
 
   /**

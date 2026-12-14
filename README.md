@@ -27,3 +27,23 @@ Sistema de Ponto de Venda para mercadinhos.
 - Sistema de Fiado
 - Controle de Caixa
 - Relatórios de Vendas
+
+## Um PC só (importante)
+
+O banco fica no PC que roda o **INICIAR.bat** (`database/mercado.db`).
+Escolha **um PC oficial/servidor** e rode o INICIAR só nele.
+O outro PC abre pelo atalho criado com **CRIAR-ATALHO-OUTRO-PC.bat**,
+informando o IP do servidor — nunca rode o INICIAR nos dois PCs,
+senão nascem dois bancos separados e produto/venda some de um para o outro.
+
+- Atalho do servidor: **CRIAR-ATALHO-SERVIDOR.bat** (ícone de carrinho)
+- O INICIAR mostra o endereço de rede para o outro PC
+
+## Atualização e backup
+
+- No menu, administrador tem **Atualizar sistema**: faz backup antes,
+  baixa a versão nova e preserva `database/` e dados locais.
+- **ATUALIZAR.bat** é a reserva, se o sistema não abrir.
+- Backup automático datado em `database/backups/` (mantém os 30 últimos).
+- **Reparar problema** no menu limpa o cache da tela e recarrega,
+  sem deslogar e sem apagar dados.

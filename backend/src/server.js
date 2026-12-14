@@ -2,6 +2,7 @@ require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
 const path = require('path');
+const os = require('os');
 
 // Importar database para inicializar
 const { dbPromise } = require('./database/connection');
@@ -30,6 +31,7 @@ dbPromise.then(() => {
   const saleRoutes = require('./routes/sale.routes');
   const customerRoutes = require('./routes/customer.routes');
   const settingsRoutes = require('./routes/settings.routes');
+  const systemRoutes = require('./routes/system.routes');
 
   // Rotas da API
   app.use('/api/auth', authRoutes);
@@ -39,6 +41,7 @@ dbPromise.then(() => {
   app.use('/api/sales', saleRoutes);
   app.use('/api/customers', customerRoutes);
   app.use('/api/settings', settingsRoutes);
+  app.use('/api/system', systemRoutes);
 
   // Rota de health check
   app.get('/api/health', (req, res) => {
@@ -69,13 +72,17 @@ dbPromise.then(() => {
 
   // Iniciar servidor (0.0.0.0 permite acesso de outras maquinas na rede)
   app.listen(PORT, '0.0.0.0', () => {
+    const networkAddresses = Object.values(os.networkInterfaces())
+      .flat()
+      .filter(item => item && item.family === 'IPv4' && !item.internal)
+      .map(item => `http://${item.address}:${PORT}`);
     console.log(`
   ========================================
        SISTEMA MERCADO - API
   ========================================
    Servidor rodando na porta ${PORT}
    Local: http://localhost:${PORT}
-   Rede:  http://SEU-IP:${PORT}
+   Rede:  ${networkAddresses.join('\n          ') || 'sem rede detectada'}
   ========================================
     `);
   });

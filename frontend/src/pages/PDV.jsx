@@ -92,6 +92,18 @@ function PDV() {
     loadProducts();
     loadSettings();
     searchRef.current?.focus();
+
+    // Produto recém-cadastrado em outra tela aparece ao voltar ao PDV,
+    // sem precisar fechar e abrir o sistema.
+    const reloadOnReturn = () => {
+      if (document.visibilityState === 'visible') loadProducts();
+    };
+    window.addEventListener('focus', reloadOnReturn);
+    document.addEventListener('visibilitychange', reloadOnReturn);
+    return () => {
+      window.removeEventListener('focus', reloadOnReturn);
+      document.removeEventListener('visibilitychange', reloadOnReturn);
+    };
   }, []);
 
   const loadSettings = async () => {
@@ -185,7 +197,7 @@ function PDV() {
       
       // Busca por nome (texto)
       try {
-        const response = await api.get(`/products/search/${term}`);
+        const response = await api.get(`/products/search/${encodeURIComponent(term)}`);
         setProducts(response.data);
       } catch (error) {
         setProducts([]);

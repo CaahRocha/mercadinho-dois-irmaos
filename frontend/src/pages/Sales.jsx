@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import api from '../services/api';
 import toast from 'react-hot-toast';
 import { useAuth } from '../context/AuthContext';
+import { todayInSaoPaulo, dateInSaoPaulo } from '../utils/date';
 import { FiSearch, FiCalendar, FiUser, FiPackage, FiEye, FiX, FiFilter, FiShield, FiPrinter } from 'react-icons/fi';
 import './Sales.css';
 
@@ -20,8 +21,8 @@ function Sales() {
   
   // Filtros
   const [filters, setFilters] = useState({
-    startDate: new Date().toISOString().split('T')[0],
-    endDate: new Date().toISOString().split('T')[0],
+    startDate: todayInSaoPaulo(),
+    endDate: todayInSaoPaulo(),
     productSearch: '',
     status: '',
     period: 'today' // 'today', 'week', 'month', 'year', 'custom'
@@ -41,22 +42,22 @@ function Sales() {
     
     switch (period) {
       case 'today':
-        startDate = today.toISOString().split('T')[0];
-        endDate = today.toISOString().split('T')[0];
+        startDate = dateInSaoPaulo(today);
+        endDate = dateInSaoPaulo(today);
         break;
       case 'week':
         const weekStart = new Date(today);
         weekStart.setDate(today.getDate() - today.getDay()); // Domingo
-        startDate = weekStart.toISOString().split('T')[0];
-        endDate = today.toISOString().split('T')[0];
+        startDate = dateInSaoPaulo(weekStart);
+        endDate = dateInSaoPaulo(today);
         break;
       case 'month':
-        startDate = new Date(today.getFullYear(), today.getMonth(), 1).toISOString().split('T')[0];
-        endDate = today.toISOString().split('T')[0];
+        startDate = dateInSaoPaulo(new Date(today.getFullYear(), today.getMonth(), 1));
+        endDate = dateInSaoPaulo(today);
         break;
       case 'year':
-        startDate = new Date(today.getFullYear(), 0, 1).toISOString().split('T')[0];
-        endDate = today.toISOString().split('T')[0];
+        startDate = dateInSaoPaulo(new Date(today.getFullYear(), 0, 1));
+        endDate = dateInSaoPaulo(today);
         break;
       default:
         return null; // custom - não muda as datas

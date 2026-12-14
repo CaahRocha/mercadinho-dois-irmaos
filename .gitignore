@@ -41,3 +41,7 @@ exclude.txt
 
 dist-electron/
 dist-electron/
+
+database/backups/
+atualizacao.log
+.atualizacao-*/

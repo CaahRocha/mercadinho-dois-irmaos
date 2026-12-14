@@ -1,5 +1,6 @@
 const { getDb } = require('../database/connection');
 const { v4: uuidv4 } = require('uuid');
+const { dateInSaoPaulo, todayInSaoPaulo } = require('../utils/time');
 const ProductModel = require('./Product.model');
 
 class SaleModel {
@@ -49,12 +50,12 @@ class SaleModel {
     }
 
     if (startDate) {
-      query += " AND DATE(s.created_at, 'localtime') >= ?";
+      query += ` AND ${dateInSaoPaulo('s.created_at')} >= ?`;
       params.push(startDate);
     }
 
     if (endDate) {
-      query += " AND DATE(s.created_at, 'localtime') <= ?";
+      query += ` AND ${dateInSaoPaulo('s.created_at')} <= ?`;
       params.push(endDate);
     }
 
@@ -177,9 +178,9 @@ class SaleModel {
         COALESCE(SUM(CASE WHEN status = 'completed' THEN total ELSE 0 END), 0) as total_value,
         COALESCE(SUM(CASE WHEN status = 'cancelled' THEN 1 ELSE 0 END), 0) as cancelled_count
       FROM sales
-      WHERE DATE(created_at) = DATE('now', 'localtime')
+      WHERE ${dateInSaoPaulo('created_at')} = ?
     `;
-    const params = [];
+    const params = [todayInSaoPaulo()];
 
     if (cashRegisterId) {
       query += ' AND cash_register_id = ?';
@@ -207,12 +208,12 @@ class SaleModel {
     const params = [];
 
     if (startDate) {
-      query += ' AND DATE(s.created_at) >= ?';
+      query += ` AND ${dateInSaoPaulo('s.created_at')} >= ?`;
       params.push(startDate);
     }
 
     if (endDate) {
-      query += ' AND DATE(s.created_at) <= ?';
+      query += ` AND ${dateInSaoPaulo('s.created_at')} <= ?`;
       params.push(endDate);
     }
 

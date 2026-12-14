@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import api from '../services/api';
+import { todayInSaoPaulo } from '../utils/date';
 import { 
   FiShoppingCart, 
   FiDollarSign, 
@@ -59,7 +60,7 @@ function Dashboard() {
   const openSalesModal = async () => {
     try {
       // Busca vendas de hoje
-      const today = new Date().toISOString().split('T')[0];
+      const today = todayInSaoPaulo();
       const response = await api.get(`/sales?startDate=${today}&endDate=${today}`);
       setSalesList(response.data);
       setShowSalesModal(true);

@@ -1,6 +1,7 @@
 const initSqlJs = require('sql.js');
 const path = require('path');
 const fs = require('fs');
+const { createBackup } = require('../services/backup.service');
 
 // Pasta do banco de dados
 const dbFolder = path.join(__dirname, '../../../database');
@@ -19,8 +20,24 @@ const saveDatabase = () => {
   if (db) {
     const data = db.export();
     const buffer = Buffer.from(data);
-    fs.writeFileSync(dbPath, buffer);
+    const tmpPath = `${dbPath}.tmp-${process.pid}`;
+    fs.writeFileSync(tmpPath, buffer);
+    fs.renameSync(tmpPath, dbPath);
   }
+};
+
+const backupNow = (label = 'automatico') => {
+  saveDatabase();
+  const backupDir = process.env.BACKUP_DIR || path.join(dbFolder, 'backups');
+  return createBackup({ dbPath, backupDir, label });
+};
+
+const scheduleBackups = () => {
+  const run = () => {
+    try { backupNow('automatico'); } catch (e) { console.error('Backup automático falhou:', e.message); }
+  };
+  setTimeout(run, 60 * 1000).unref?.();
+  setInterval(run, 6 * 60 * 60 * 1000).unref?.();
 };
 
 // Auto-save a cada 30 segundos
@@ -344,6 +361,7 @@ const initDatabase = async () => {
   wrapper.exec(`CREATE INDEX IF NOT EXISTS idx_sales_customer ON sales(customer_id)`);
 
   console.log('Banco de dados inicializado com sucesso!');
+  scheduleBackups();
 
   // Criar usuários padrão se não existirem
   const bcrypt = require('bcryptjs');
@@ -378,5 +396,9 @@ const dbPromise = initDatabase().then(wrapper => {
 // Exporta uma função que retorna o wrapper (para uso síncrono após inicialização)
 module.exports = {
   getDb: () => dbWrapper,
-  dbPromise
+  dbPromise,
+  dbPath,
+  dbFolder,
+  saveDatabase,
+  backupNow
 };

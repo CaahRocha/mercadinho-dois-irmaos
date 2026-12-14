@@ -1,5 +1,6 @@
 const { getDb } = require('../database/connection');
 const { v4: uuidv4 } = require('uuid');
+const { dateInSaoPaulo, todayInSaoPaulo } = require('../utils/time');
 
 class CashRegisterModel {
   static get db() {
@@ -61,7 +62,7 @@ class CashRegisterModel {
     }
 
     if (date) {
-      query += ' AND DATE(cr.opened_at) = ?';
+      query += ` AND ${dateInSaoPaulo('cr.opened_at')} = ?`;
       params.push(date);
     }
 

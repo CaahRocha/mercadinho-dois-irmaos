@@ -1,5 +1,6 @@
 const { getDb } = require('../database/connection');
 const { v4: uuidv4 } = require('uuid');
+const { dateInSaoPaulo, todayInSaoPaulo } = require('../utils/time');
 
 class CustomerModel {
   static get db() {
@@ -291,7 +292,7 @@ class CustomerModel {
       FROM customer_payments cp
       JOIN customers c ON cp.customer_id = c.id
       JOIN users u ON cp.user_id = u.id
-      WHERE DATE(cp.created_at) >= DATE(?) AND DATE(cp.created_at) <= DATE(?)
+      WHERE ${dateInSaoPaulo('cp.created_at')} >= DATE(?) AND ${dateInSaoPaulo('cp.created_at')} <= DATE(?)
       ORDER BY cp.created_at DESC
     `);
     return stmt.all(startDate, endDate);
@@ -306,10 +307,10 @@ class CustomerModel {
       FROM customer_payments cp
       JOIN customers c ON cp.customer_id = c.id
       JOIN users u ON cp.user_id = u.id
-      WHERE DATE(cp.created_at) = DATE('now', 'localtime')
+      WHERE ${dateInSaoPaulo('cp.created_at')} = ?
       ORDER BY cp.created_at DESC
     `);
-    return stmt.all();
+    return stmt.all(todayInSaoPaulo());
   }
 
   /**
@@ -322,19 +323,19 @@ class CustomerModel {
         COALESCE(SUM(amount), 0) as total,
         payment_method
       FROM customer_payments
-      WHERE DATE(created_at) = DATE('now', 'localtime')
+      WHERE ${dateInSaoPaulo('created_at')} = ?
       GROUP BY payment_method
     `);
-    const byMethod = stmt.all();
+    const byMethod = stmt.all(todayInSaoPaulo());
 
     const totalStmt = this.db.prepare(`
       SELECT 
         COUNT(*) as count,
         COALESCE(SUM(amount), 0) as total
       FROM customer_payments
-      WHERE DATE(created_at) = DATE('now', 'localtime')
+      WHERE ${dateInSaoPaulo('created_at')} = ?
     `);
-    const totals = totalStmt.get();
+    const totals = totalStmt.get(todayInSaoPaulo());
 
     return {
       byMethod,

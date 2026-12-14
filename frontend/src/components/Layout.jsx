@@ -12,19 +12,58 @@ import {
   FiList,
   FiUserCheck,
   FiCreditCard,
-  FiSettings
+  FiSettings,
+  FiTool,
+  FiRefreshCw
 } from 'react-icons/fi';
 import { useState } from 'react';
+import toast from 'react-hot-toast';
+import api from '../services/api';
 import './Layout.css';
 
 function Layout() {
   const { user, logout, isAdmin, isManager } = useAuth();
   const navigate = useNavigate();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [updating, setUpdating] = useState(false);
 
   const handleLogout = () => {
     logout();
     navigate('/login');
+  };
+
+
+  const handleRepair = async () => {
+    try {
+      // Limpa só cache da tela; login e dados ficam intactos.
+      if ('caches' in window) {
+        const keys = await caches.keys();
+        await Promise.all(keys.map(key => caches.delete(key)));
+      }
+      if ('serviceWorker' in navigator) {
+        const registrations = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(registrations.map(registration => registration.unregister()));
+      }
+      sessionStorage.clear();
+    } catch (error) {
+      console.warn('Reparar problema:', error);
+    }
+    const url = new URL(window.location.href);
+    url.searchParams.set('reparado', Date.now().toString());
+    window.location.replace(url.toString());
+  };
+
+  const handleUpdate = async () => {
+    if (!window.confirm('Atualizar o sistema agora? Um backup será feito antes e os dados serão preservados.')) return;
+    setUpdating(true);
+    try {
+      const response = await api.post('/system/update');
+      toast.success(response.data.message || 'Sistema atualizado!');
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Não foi possível atualizar agora.');
+    } finally {
+      setUpdating(false);
+    }
   };
 
   const menuItems = [
@@ -88,6 +127,16 @@ function Layout() {
               {user?.role === 'cashier' && 'Operador de Caixa'}
             </span>
           </div>
+          <button className="logout-btn menu-action-btn" onClick={handleRepair}>
+            <FiTool />
+            <span>Reparar problema</span>
+          </button>
+          {isAdmin && (
+            <button className="logout-btn menu-action-btn" onClick={handleUpdate} disabled={updating}>
+              <FiRefreshCw />
+              <span>{updating ? 'Atualizando...' : 'Atualizar sistema'}</span>
+            </button>
+          )}
           <button className="logout-btn" onClick={handleLogout}>
             <FiLogOut />
             <span>Sair</span>
